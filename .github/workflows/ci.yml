@@ -507,6 +507,32 @@ jobs:
           flags: tsgo-backend
           name: tsgo-backend-${{ strategy.job-index }}
 
+  # Runs after every job that uploads coverage so Codecov posts once all uploads finish.
+  # Still runs when a test job fails (unless the run is cancelled) so uploaded shards are reported,
+  # and skips when no upload job ran (for example, if build failed or no packages were affected).
+  codecov_notify:
+    name: Notify Codecov
+    environment: ${{ (github.repository == 'typescript-eslint/typescript-eslint' && github.ref == 'refs/heads/main') && 'main' || '' }} # Have to specify per job
+    needs:
+      - plugin_unit_tests
+      - unit_tests
+      - unit_tests_project_service
+      - plugin_unit_tests_tsgo
+    if: ${{ !cancelled() && (contains(needs.*.result, 'success') || contains(needs.*.result, 'failure')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Send Codecov notifications
+        uses: codecov/codecov-action@671740ac38dd9b0130fbe1cec585b89eea48d3de # v5.5.2
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          run_command: send-notifications
+
   # Some test jobs are created dynamically and conditionally skipped (see the affected projects step in the build job),
   # so they can't be marked in the branch ruleset as required.
   # This static job aggregates all other jobs and is the single check we require in the branch ruleset.

@@ -1,5 +1,7 @@
 codecov:
   require_ci_to_pass: no
+  notify:
+    manual_trigger: true
 
 coverage:
   status:
