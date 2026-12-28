@@ -1509,6 +1509,112 @@ type S<T> = (x: S<[T]>) => void;
 declare const r: R<string>;
 r as S<string>;
     `,
+    // https://github.com/typescript-eslint/typescript-eslint/issues/12277
+    `
+interface OptionsA {
+  foo: string;
+}
+interface OptionsB {
+  bar: number;
+}
+type AnyObject =
+  { type: 'a'; options?: OptionsA } | { type: 'b'; options?: OptionsB };
+declare const obj1: AnyObject;
+declare const obj2: AnyObject;
+declare function use(obj: AnyObject): void;
+if (obj1.type === obj2.type) {
+  use({ ...obj1, options: obj2.options as any });
+}
+    `,
+    {
+      code: `
+declare namespace JSX {
+  interface Element {}
+}
+type Props =
+  { multiple?: false; value: string } | { multiple: true; value: string[] };
+declare function Select(props: Props): JSX.Element;
+function render(args: Props) {
+  return (
+    <Select multiple={args.multiple as never} value={args.value as never} />
+  );
+}
+      `,
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+    },
+    `
+type AnyObject =
+  { type: 'a'; options: string } | { type: 'b'; options?: undefined };
+declare const obj1: AnyObject;
+declare const val: string;
+declare function use(obj: AnyObject): void;
+use({ ...obj1, options: val as any });
+    `,
+    `
+type AnyObject = { type: 'a'; options: string } | { type: 'b'; options: never };
+declare const obj1: AnyObject;
+declare const val: string;
+declare function use(obj: AnyObject): void;
+use({ ...obj1, options: val as never });
+    `,
+    `
+interface OptionsA {
+  foo: string;
+}
+interface OptionsB {
+  bar: number;
+}
+type AnyObject =
+  { type: 'a'; options?: OptionsA } | { type: 'b'; options?: OptionsB };
+declare const obj1: AnyObject;
+declare const obj2: AnyObject;
+declare const cond: boolean;
+declare function use(obj: AnyObject): void;
+use({ ...obj1, options: cond ? (obj2.options as any) : undefined });
+    `,
+    `
+interface OptionsA {
+  foo: string;
+}
+interface OptionsB {
+  bar: number;
+}
+type AnyObject =
+  { type: 'a'; options?: OptionsA } | { type: 'b'; options?: OptionsB };
+declare const obj1: AnyObject;
+declare const obj2: AnyObject;
+declare function use(obj: AnyObject): void;
+use({ ...obj1, options: (obj2.options as never) ?? undefined });
+    `,
+    `
+type AnyTuple = ['a', { foo: string }] | ['b', { bar: number }];
+declare const t1: AnyTuple;
+declare const t2: AnyTuple;
+declare function use(t: AnyTuple): void;
+if (t1[0] === t2[0]) {
+  use([t1[0], t2[1] as any]);
+}
+    `,
+    `
+type AnyTuple = ['a', string] | ['b', undefined];
+declare const t: AnyTuple;
+declare const val: string;
+declare function use(t: AnyTuple): void;
+use([t[0], val as any]);
+    `,
+    {
+      code: `
+interface Wide {
+  name?: string;
+}
+interface Narrow {
+  name: string;
+}
+declare const narrow: Narrow;
+const obj = { value: narrow as any } satisfies Record<string, Wide>;
+      `,
+      dependencyConstraints: { typescript: '4.9' },
+    },
   ],
 
   invalid: [
@@ -5519,6 +5625,161 @@ type RecursiveMethod<Options = {}> = (<NewOptions = {}>(
 declare const recursiveMethod: RecursiveMethod;
 
 recursiveMethod;
+      `,
+    },
+    {
+      code: `
+interface OptionsA {
+  foo: string;
+}
+interface OptionsB {
+  bar: number;
+}
+type AnyObject =
+  { type: 'a'; options?: OptionsA } | { type: 'b'; options?: OptionsB };
+declare const options: OptionsA;
+declare function use(obj: AnyObject): void;
+use({ type: 'a', options: options as any });
+      `,
+      errors: [
+        {
+          column: 27,
+          endColumn: 41,
+          endLine: 12,
+          line: 12,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+interface OptionsA {
+  foo: string;
+}
+interface OptionsB {
+  bar: number;
+}
+type AnyObject =
+  { type: 'a'; options?: OptionsA } | { type: 'b'; options?: OptionsB };
+declare const options: OptionsA;
+declare function use(obj: AnyObject): void;
+use({ type: 'a', options: options });
+      `,
+    },
+    {
+      code: `
+declare namespace JSX {
+  interface Element {}
+}
+type Props =
+  { multiple?: false; value: string } | { multiple: true; value: string[] };
+declare function Select(props: Props): JSX.Element;
+declare const value: string;
+const element = <Select multiple={false} value={value as any} />;
+      `,
+      errors: [
+        {
+          column: 49,
+          endColumn: 61,
+          endLine: 9,
+          line: 9,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
+      output: `
+declare namespace JSX {
+  interface Element {}
+}
+type Props =
+  { multiple?: false; value: string } | { multiple: true; value: string[] };
+declare function Select(props: Props): JSX.Element;
+declare const value: string;
+const element = <Select multiple={false} value={value} />;
+      `,
+    },
+    {
+      code: `
+declare function use(obj?: { value: string | number }): void;
+declare const value: string;
+use({ value: value as any });
+      `,
+      errors: [
+        {
+          column: 14,
+          endColumn: 26,
+          endLine: 4,
+          line: 4,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+declare function use(obj?: { value: string | number }): void;
+declare const value: string;
+use({ value: value });
+      `,
+    },
+    {
+      code: `
+declare const value: string | number;
+const values: (string | number)[] = [value as any];
+      `,
+      errors: [
+        {
+          column: 38,
+          endColumn: 50,
+          endLine: 3,
+          line: 3,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+declare const value: string | number;
+const values: (string | number)[] = [value];
+      `,
+    },
+    {
+      code: `
+type AnyTuple = ['a', string] | ['b', string];
+declare const value: 'x' | 'y';
+const tuple: AnyTuple = ['a', value as string];
+      `,
+      errors: [
+        {
+          column: 31,
+          endColumn: 46,
+          endLine: 4,
+          line: 4,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+type AnyTuple = ['a', string] | ['b', string];
+declare const value: 'x' | 'y';
+const tuple: AnyTuple = ['a', value];
+      `,
+    },
+    {
+      code: `
+declare const key: string;
+declare const value: 'a' | 'b';
+const obj: Record<string, string> | { fixed: number } = {
+  [key]: value as string,
+};
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 25,
+          endLine: 5,
+          line: 5,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+declare const key: string;
+declare const value: 'a' | 'b';
+const obj: Record<string, string> | { fixed: number } = {
+  [key]: value,
+};
       `,
     },
   ],

@@ -968,40 +968,129 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    function isPropertyInProblematicContext(
+    function isPropertyInSatisfiesContext(
       node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
     ): boolean {
       const { parent } = node;
-      if (parent.type !== AST_NODE_TYPES.Property || parent.value !== node) {
+      if (
+        parent.type !== AST_NODE_TYPES.Property ||
+        parent.value !== node ||
+        parent.parent.type !== AST_NODE_TYPES.ObjectExpression
+      ) {
         return false;
       }
-      const objectExpr = parent.parent;
-      if (objectExpr.type !== AST_NODE_TYPES.ObjectExpression) {
-        return false;
-      }
-      const objectTsNode = services.esTreeNodeToTSNodeMap.get(objectExpr);
-      if (checker.getContextualType(objectTsNode)?.isUnion()) {
-        const nodeTsNode = services.esTreeNodeToTSNodeMap.get(node);
-        const propContextualType = checker.getContextualType(nodeTsNode);
-        if (propContextualType == null) {
-          return true;
-        }
-        const nonNullableContextualType =
-          checker.getNonNullableType(propContextualType);
-        if (nonNullableContextualType.isUnion()) {
-          return true;
-        }
-        const uncastType = services.getTypeAtLocation(node.expression);
-        return !checker.isTypeAssignableTo(
-          uncastType,
-          nonNullableContextualType,
-        );
-      }
-      const objectParent = objectExpr.parent;
+      const objectParent = parent.parent.parent;
       return (
         objectParent.type === AST_NODE_TYPES.TSSatisfiesExpression ||
         (objectParent.type === AST_NODE_TYPES.CallExpression &&
           objectParent.parent.type === AST_NODE_TYPES.TSSatisfiesExpression)
+      );
+    }
+
+    function isValueProblematicInUnionContainer(
+      containerType: ts.UnionType,
+      contextualType: ts.Type,
+      uncastType: ts.Type,
+      propertyName?: string,
+    ): boolean {
+      const nonNullableContextualType =
+        checker.getNonNullableType(contextualType);
+      if (
+        nonNullableContextualType.isUnion() ||
+        !checker.isTypeAssignableTo(uncastType, nonNullableContextualType)
+      ) {
+        return true;
+      }
+
+      if (propertyName == null) {
+        return false;
+      }
+
+      const contextualTypeIsNullable =
+        nonNullableContextualType !== contextualType;
+
+      // Union members whose property is `never` or purely nullish
+      // (e.g. `options?: undefined`) collapse out of `nonNullableContextualType`,
+      // so check them directly.
+      return containerType.types.some(member => {
+        const property = member.getProperty(propertyName);
+        if (!property) {
+          return false;
+        }
+        const memberPropertyType = checker.getTypeOfSymbol(property);
+        return (
+          (isTypeFlagSet(memberPropertyType, ts.TypeFlags.Never) ||
+            (contextualTypeIsNullable &&
+              isTypeFlagSet(
+                checker.getNonNullableType(memberPropertyType),
+                ts.TypeFlags.Never,
+              ))) &&
+          !checker.isTypeAssignableTo(uncastType, memberPropertyType)
+        );
+      });
+    }
+
+    /**
+     * When an object, JSX attributes, or array/tuple literal is contextually
+     * typed by a union, a child's contextual type merges the types across union
+     * members. Fitting that merged type does not guarantee the whole literal
+     * still matches a union member (e.g. discriminated unions).
+     */
+    function isInProblematicUnionContainer(
+      node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
+      contextualType: ts.Type,
+      uncastType: ts.Type,
+    ): boolean {
+      let current: TSESTree.Expression = node;
+      let { parent } = current;
+      while (
+        (parent.type === AST_NODE_TYPES.ConditionalExpression &&
+          (parent.consequent === current || parent.alternate === current)) ||
+        parent.type === AST_NODE_TYPES.LogicalExpression
+      ) {
+        current = parent;
+        ({ parent } = current);
+      }
+
+      let containerTsNode: ts.Expression;
+      let propertyName: string | undefined;
+
+      if (
+        parent.type === AST_NODE_TYPES.Property &&
+        parent.value === current &&
+        parent.parent.type === AST_NODE_TYPES.ObjectExpression
+      ) {
+        containerTsNode = services.esTreeNodeToTSNodeMap.get(parent.parent);
+        const key = getStaticMemberAccessValue(parent, context);
+        propertyName = typeof key === 'string' ? key : undefined;
+      } else if (
+        parent.type === AST_NODE_TYPES.JSXExpressionContainer &&
+        parent.parent.type === AST_NODE_TYPES.JSXAttribute
+      ) {
+        containerTsNode = services.esTreeNodeToTSNodeMap.get(
+          parent.parent,
+        ).parent;
+        propertyName = context.sourceCode.getText(parent.parent.name);
+      } else if (parent.type === AST_NODE_TYPES.ArrayExpression) {
+        containerTsNode = services.esTreeNodeToTSNodeMap.get(parent);
+        propertyName = String(parent.elements.indexOf(current));
+      } else {
+        return false;
+      }
+
+      const containerContextualType =
+        checker.getContextualType(containerTsNode);
+      const nonNullableContainerType =
+        containerContextualType &&
+        checker.getNonNullableType(containerContextualType);
+      return (
+        !!nonNullableContainerType?.isUnion() &&
+        isValueProblematicInUnionContainer(
+          nonNullableContainerType,
+          contextualType,
+          uncastType,
+          propertyName,
+        )
       );
     }
 
@@ -1124,6 +1213,10 @@ export default createRule<Options, MessageIds>({
       node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
       castIsAny: boolean,
     ): boolean {
+      if (isPropertyInSatisfiesContext(node)) {
+        return true;
+      }
+
       if (castIsAny) {
         return (
           node.parent.type === AST_NODE_TYPES.LogicalExpression ||
@@ -1144,7 +1237,6 @@ export default createRule<Options, MessageIds>({
         SKIP_PARENT_TYPES.has(node.parent.type) ||
         node.expression.type === AST_NODE_TYPES.ArrayExpression ||
         isInDestructuringDeclaration(node) ||
-        isPropertyInProblematicContext(node) ||
         isAssignmentInNonStatementContext(node) ||
         isRightHandSideOfLogicalAssignment(node) ||
         isArgumentToOverloadedFunction(node)
@@ -1355,9 +1447,18 @@ export default createRule<Options, MessageIds>({
           isTypeFlagSet(castType, ts.TypeFlags.Any) &&
           !SKIP_PARENT_TYPES.has(node.parent.type);
 
-        const contextualType = shouldSkipContextualTypeFallback(node, castIsAny)
+        const rawContextualType = shouldSkipContextualTypeFallback(
+          node,
+          castIsAny,
+        )
           ? undefined
           : checker.getContextualType(originalNode);
+
+        const contextualType =
+          rawContextualType &&
+          isInProblematicUnionContainer(node, rawContextualType, uncastType)
+            ? undefined
+            : rawContextualType;
 
         if (contextualType) {
           const contextualTypeIsAny = isTypeFlagSet(
