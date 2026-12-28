@@ -313,6 +313,16 @@ export default createRule<Options, MessageIds>({
 
       // A type expected of the call's result can widen the literals nested in its arguments
       const typeParameters = signatures[0].getTypeParameters() ?? [];
+      if (literal !== node && typeParameters.length === 0) {
+        const argumentContextualType = services.getContextualType(literal);
+        if (
+          argumentContextualType &&
+          isNonExplicitAnyType(argumentContextualType)
+        ) {
+          return false;
+        }
+      }
+
       const resultType = services.getContextualType(parent);
       if (
         literal !== node &&
@@ -631,6 +641,17 @@ export default createRule<Options, MessageIds>({
 
     function containsAny(type: ts.Type): boolean {
       return typeContains(type, t => isTypeFlagSet(t, ts.TypeFlags.Any));
+    }
+
+    /**
+     * TypeScript uses distinct `TypeFlags.Any` singletons for evolving `any`
+     * (e.g. `const arr = []` or `let x`) and unresolved error types; only
+     * explicit `any` is `checker.getAnyType()`.
+     */
+    function isNonExplicitAnyType(type: ts.Type): boolean {
+      return (
+        isTypeFlagSet(type, ts.TypeFlags.Any) && type !== checker.getAnyType()
+      );
     }
 
     function containsTypeVariable(type: ts.Type): boolean {
@@ -1355,9 +1376,17 @@ export default createRule<Options, MessageIds>({
           isTypeFlagSet(castType, ts.TypeFlags.Any) &&
           !SKIP_PARENT_TYPES.has(node.parent.type);
 
-        const contextualType = shouldSkipContextualTypeFallback(node, castIsAny)
+        const rawContextualType = shouldSkipContextualTypeFallback(
+          node,
+          castIsAny,
+        )
           ? undefined
           : checker.getContextualType(originalNode);
+
+        const contextualType =
+          rawContextualType && isNonExplicitAnyType(rawContextualType)
+            ? undefined
+            : rawContextualType;
 
         if (contextualType) {
           const contextualTypeIsAny = isTypeFlagSet(

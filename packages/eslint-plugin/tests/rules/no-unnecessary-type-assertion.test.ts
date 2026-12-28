@@ -1509,6 +1509,48 @@ type S<T> = (x: S<[T]>) => void;
 declare const r: R<string>;
 r as S<string>;
     `,
+    `
+function foo() {
+  const arr = [];
+  arr.push({ x: 1 } as { x: number; y: number });
+  arr[0].y = 2;
+  return arr;
+}
+    `,
+    `
+function foo() {
+  const arr = [];
+  arr.unshift({ x: 1 } as { x: number; y: number });
+  arr[0].y = 2;
+  return arr;
+}
+    `,
+    `
+function foo() {
+  const arr = [];
+  arr.push({ x: 1 } as unknown as { x: number; y: number });
+  arr[0].y = 2;
+  return arr;
+}
+    `,
+    `
+function foo() {
+  let value;
+  value = { x: 1 } as unknown as { x: number; y: number };
+  value.y = 2;
+  return value;
+}
+    `,
+    {
+      code: `
+function foo() {
+  const arr = [];
+  arr.push({ kind: 'a' as const });
+  return arr;
+}
+      `,
+      options: [{ checkLiteralConstAssertions: true }],
+    },
   ],
 
   invalid: [
@@ -5519,6 +5561,116 @@ type RecursiveMethod<Options = {}> = (<NewOptions = {}>(
 declare const recursiveMethod: RecursiveMethod;
 
 recursiveMethod;
+      `,
+    },
+    {
+      code: `
+function foo() {
+  const arr: any[] = [];
+  arr.push({ x: 1 } as { x: number; y: number });
+  return arr;
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 48,
+          endLine: 4,
+          line: 4,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: `
+function foo() {
+  const arr: any[] = [];
+  arr.push({ x: 1 });
+  return arr;
+}
+      `,
+    },
+    {
+      code: `
+function foo() {
+  const arr: any[] = [];
+  arr.push({ x: 1 } as unknown as { x: number; y: number });
+  return arr;
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 59,
+          endLine: 4,
+          line: 4,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: [
+        `
+function foo() {
+  const arr: any[] = [];
+  arr.push({ x: 1 } as unknown);
+  return arr;
+}
+      `,
+        `
+function foo() {
+  const arr: any[] = [];
+  arr.push({ x: 1 });
+  return arr;
+}
+      `,
+      ],
+    },
+    {
+      code: `
+function foo() {
+  const arr = [];
+  arr.push({ x: 1 } as { x: number });
+  return arr;
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 37,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+function foo() {
+  const arr = [];
+  arr.push({ x: 1 });
+  return arr;
+}
+      `,
+    },
+    {
+      code: `
+function foo() {
+  const arr: any[] = [];
+  arr.push({ kind: 'a' as const });
+  return arr;
+}
+      `,
+      errors: [
+        {
+          column: 20,
+          endColumn: 32,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      options: [{ checkLiteralConstAssertions: true }],
+      output: `
+function foo() {
+  const arr: any[] = [];
+  arr.push({ kind: 'a' });
+  return arr;
+}
       `,
     },
   ],
