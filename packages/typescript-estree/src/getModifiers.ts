@@ -4,6 +4,14 @@ import { typescriptVersionIsAtLeast } from './version-check';
 
 const isAtLeast48 = typescriptVersionIsAtLeast['4.8'];
 
+function hasRawModifiers(
+  node: ts.Node & {
+    readonly modifiers?: ts.NodeArray<ts.ModifierLike>;
+  },
+): boolean {
+  return node.modifiers != null && node.modifiers.length > 0;
+}
+
 export function getModifiers(
   node: ts.Node | null | undefined,
   includeIllegalModifiers = false,
@@ -13,6 +21,11 @@ export function getModifiers(
   }
 
   if (isAtLeast48) {
+    // Modifiers and decorators are both stored in `node.modifiers`.
+    if (!hasRawModifiers(node)) {
+      return undefined;
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- this is safe as it's guarded
     if (includeIllegalModifiers || ts.canHaveModifiers(node)) {
       // eslint-disable-next-line @typescript-eslint/no-deprecated -- this is safe as it's guarded
@@ -36,6 +49,11 @@ export function getDecorators(
   }
 
   if (isAtLeast48) {
+    // Modifiers and decorators are both stored in `node.modifiers`.
+    if (!hasRawModifiers(node)) {
+      return undefined;
+    }
+
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- this is safe as it's guarded
     if (includeIllegalDecorators || ts.canHaveDecorators(node)) {
       // eslint-disable-next-line @typescript-eslint/no-deprecated -- this is safe as it's guarded

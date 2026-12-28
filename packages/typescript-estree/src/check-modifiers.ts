@@ -9,6 +9,9 @@ import {
   isThisIdentifier,
   createError,
 } from './node-utils';
+import { typescriptVersionIsAtLeast } from './version-check';
+
+const isAtLeast50 = typescriptVersionIsAtLeast['5.0'];
 
 const SyntaxKind = ts.SyntaxKind;
 
@@ -130,34 +133,66 @@ function nodeHasIllegalDecorators(
   );
 }
 
+function getRawModifiers(
+  node: ts.Node & {
+    readonly modifiers?: ts.NodeArray<ts.ModifierLike>;
+  },
+): ts.NodeArray<ts.ModifierLike> | undefined {
+  return node.modifiers;
+}
+
 export function checkModifiers(node: ts.Node): void {
-  // typescript<5.0.0
-  if (nodeHasIllegalDecorators(node)) {
+  const rawModifiers = getRawModifiers(node);
+
+  if (isAtLeast50) {
+    // Decorators are stored with modifiers, so a node without modifiers has
+    // nothing to check.
+    if (!rawModifiers?.length) {
+      return;
+    }
+  } else if (nodeHasIllegalDecorators(node)) {
     throw createError(
       node.illegalDecorators[0],
       'Decorators are not valid here.',
     );
   }
 
-  for (const decorator of getDecorators(
-    node,
-    /* includeIllegalDecorators */ true,
-  ) ?? []) {
-    // `checkGrammarModifiers` function in typescript
-    if (!nodeCanBeDecorated(node as TSNode)) {
-      if (ts.isMethodDeclaration(node) && !nodeIsPresent(node.body)) {
-        throw createError(
-          decorator,
-          'A decorator can only decorate a method implementation, not an overload.',
-        );
-      } else {
-        throw createError(decorator, 'Decorators are not valid here.');
+  const decorators = getDecorators(node, /* includeIllegalDecorators */ true);
+  if (decorators) {
+    for (const decorator of decorators) {
+      // `checkGrammarModifiers` function in typescript
+      if (!nodeCanBeDecorated(node as TSNode)) {
+        if (ts.isMethodDeclaration(node) && !nodeIsPresent(node.body)) {
+          throw createError(
+            decorator,
+            'A decorator can only decorate a method implementation, not an overload.',
+          );
+        } else {
+          throw createError(decorator, 'Decorators are not valid here.');
+        }
       }
     }
   }
 
-  const modifiers =
-    getModifiers(node, /* includeIllegalModifiers */ true) ?? [];
+  const modifiers = getModifiers(node, /* includeIllegalModifiers */ true);
+  if (!modifiers) {
+    // `ts.getModifiers()` can't access invalid modifiers on object properties
+    // Eg: `({declare a: 1})`
+    // See https://github.com/typescript-eslint/typescript-eslint/pull/11931#discussion_r2678961730
+    if (
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- incorrect type
+      node.parent?.kind === SyntaxKind.ObjectLiteralExpression &&
+      rawModifiers
+    ) {
+      for (const modifier of rawModifiers) {
+        if (ts.isModifier(modifier)) {
+          checkObjectPropertyModifier(node, modifier);
+        }
+      }
+    }
+    return;
+  }
+
   for (const modifier of modifiers) {
     if (modifier.kind !== SyntaxKind.ReadonlyKeyword) {
       if (
@@ -402,22 +437,6 @@ export function checkModifiers(node: ts.Node): void {
     }
 
     checkObjectPropertyModifier(node, modifier);
-  }
-
-  // `ts.getModifiers()` can't access invalid modifiers on object properties
-  // Eg: `({declare a: 1})`
-  // See https://github.com/typescript-eslint/typescript-eslint/pull/11931#discussion_r2678961730
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- incorrect type
-  if (node.parent?.kind === SyntaxKind.ObjectLiteralExpression) {
-    // @ts-expect-error intentional to access deprecated `node.modifiers`
-    for (const modifier of (node.modifiers as ts.Modifier[] | undefined) ??
-      []) {
-      if (modifiers.includes(modifier)) {
-        continue;
-      }
-
-      checkObjectPropertyModifier(node, modifier);
-    }
   }
 }
 

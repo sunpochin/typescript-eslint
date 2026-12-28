@@ -7,6 +7,7 @@ import { xhtmlEntities } from './jsx/xhtml-entities';
 import { AST_NODE_TYPES, AST_TOKEN_TYPES } from './ts-estree';
 import { typescriptVersionIsAtLeast } from './version-check';
 
+const isAtLeast48 = typescriptVersionIsAtLeast['4.8'];
 const isAtLeast50 = typescriptVersionIsAtLeast['5.0'];
 
 const SyntaxKind: typeof ts.SyntaxKind = ts.SyntaxKind;
@@ -126,6 +127,23 @@ export function isESTreeClassMember(node: ts.Node): boolean {
   return node.kind !== SyntaxKind.SemicolonClassElement;
 }
 
+function getNodeModifiers(
+  node: ts.Node & {
+    readonly modifiers?: ts.NodeArray<ts.ModifierLike>;
+  },
+): readonly ts.ModifierLike[] | undefined {
+  if (isAtLeast48) {
+    const modifiers = node.modifiers;
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- this is safe as it's guarded
+    if (!modifiers?.length || !ts.canHaveModifiers(node)) {
+      return undefined;
+    }
+    return modifiers;
+  }
+
+  return getModifiers(node);
+}
+
 /**
  * Checks if a ts.Node has a modifier
  */
@@ -133,8 +151,16 @@ export function hasModifier(
   modifierKind: ts.KeywordSyntaxKind,
   node: ts.Node,
 ): boolean {
-  const modifiers = getModifiers(node);
-  return modifiers?.some(modifier => modifier.kind === modifierKind) === true;
+  const modifiers = getNodeModifiers(node);
+  if (modifiers == null) {
+    return false;
+  }
+  for (const modifier of modifiers) {
+    if (modifier.kind === modifierKind) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -142,11 +168,17 @@ export function hasModifier(
  * @returns returns last modifier if present or null
  */
 export function getLastModifier(node: ts.Node): ts.Modifier | null {
-  const modifiers = getModifiers(node);
+  const modifiers = getNodeModifiers(node);
   if (modifiers == null) {
     return null;
   }
-  return modifiers[modifiers.length - 1] ?? null;
+  for (let i = modifiers.length - 1; i >= 0; i--) {
+    const modifier = modifiers[i];
+    if (ts.isModifier(modifier)) {
+      return modifier;
+    }
+  }
+  return null;
 }
 
 /**
@@ -328,7 +360,7 @@ export function getDeclarationKind(
 export function getTSNodeAccessibility(
   node: ts.Node,
 ): 'private' | 'protected' | 'public' | undefined {
-  const modifiers = getModifiers(node);
+  const modifiers = getNodeModifiers(node);
   if (modifiers == null) {
     return undefined;
   }

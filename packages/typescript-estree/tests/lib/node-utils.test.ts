@@ -1,6 +1,12 @@
 import * as ts from 'typescript';
 
-import { convertTokens, unescapeStringLiteralText } from '../../src/node-utils';
+import {
+  convertTokens,
+  getLastModifier,
+  getTSNodeAccessibility,
+  hasModifier,
+  unescapeStringLiteralText,
+} from '../../src/node-utils';
 
 describe(convertTokens, () => {
   function getTokens(code: string): string[] {
@@ -199,5 +205,121 @@ describe(unescapeStringLiteralText, () => {
         'a\n&lt;&gt;&quot;&apos;&amp;&copy;&#8710;&rx;&#128514;&#0;&#1;',
       ),
     ).toBe(`a\n<>"'&©∆&rx;😂\u0000\u0001`);
+  });
+});
+
+function parseFirstStatement(code: string): ts.Statement {
+  const sourceFile = ts.createSourceFile(
+    'test.ts',
+    code,
+    ts.ScriptTarget.ESNext,
+    /* setParentNodes */ true,
+  );
+  return sourceFile.statements[0];
+}
+
+function getObjectLiteralProperty(code: string): ts.ObjectLiteralElementLike {
+  const statement = parseFirstStatement(code);
+  if (
+    !ts.isExpressionStatement(statement) ||
+    !ts.isParenthesizedExpression(statement.expression) ||
+    !ts.isObjectLiteralExpression(statement.expression.expression)
+  ) {
+    throw new Error('Expected parenthesized object literal expression');
+  }
+  return statement.expression.expression.properties[0];
+}
+
+function getFirstClassMember(code: string): ts.ClassElement {
+  const statement = parseFirstStatement(code);
+  if (!ts.isClassDeclaration(statement)) {
+    throw new Error('Expected class declaration');
+  }
+  return statement.members[0];
+}
+
+describe(hasModifier, () => {
+  it('returns false when a node has no modifiers', () => {
+    const statement = parseFirstStatement('const value = 1;');
+
+    expect(hasModifier(ts.SyntaxKind.ExportKeyword, statement)).toBe(false);
+  });
+
+  it('returns false when modifiers is an empty array', () => {
+    const classNode = ts.factory.createClassDeclaration(
+      [],
+      'Empty',
+      undefined,
+      undefined,
+      [],
+    );
+
+    expect(hasModifier(ts.SyntaxKind.ExportKeyword, classNode)).toBe(false);
+  });
+
+  it('returns false for illegal modifiers on nodes that cannot have modifiers', () => {
+    const property = getObjectLiteralProperty('({ declare a: 1 });');
+
+    expect(hasModifier(ts.SyntaxKind.DeclareKeyword, property)).toBe(false);
+  });
+
+  it('matches modifiers alongside decorators', () => {
+    const member = getFirstClassMember(
+      'class A { @dec public readonly x = 1; }',
+    );
+
+    expect(hasModifier(ts.SyntaxKind.ReadonlyKeyword, member)).toBe(true);
+    expect(hasModifier(ts.SyntaxKind.StaticKeyword, member)).toBe(false);
+  });
+});
+
+describe(getLastModifier, () => {
+  it('returns null when a node has no modifiers', () => {
+    const statement = parseFirstStatement('class A {}');
+
+    expect(getLastModifier(statement)).toBeNull();
+  });
+
+  it('returns null when a node only has decorators', () => {
+    const statement = parseFirstStatement('@dec class A {}');
+
+    expect(getLastModifier(statement)).toBeNull();
+  });
+
+  it('returns null for illegal modifiers on nodes that cannot have modifiers', () => {
+    const property = getObjectLiteralProperty('({ declare a: 1 });');
+
+    expect(getLastModifier(property)).toBeNull();
+  });
+
+  it('returns the last modifier when mixed with decorators', () => {
+    const statement = parseFirstStatement('@dec export declare class A {}');
+
+    expect(getLastModifier(statement)?.kind).toBe(ts.SyntaxKind.DeclareKeyword);
+  });
+});
+
+describe(getTSNodeAccessibility, () => {
+  it('returns undefined when a node has no modifiers', () => {
+    const member = getFirstClassMember('class A { x = 1; }');
+
+    expect(getTSNodeAccessibility(member)).toBeUndefined();
+  });
+
+  it('returns undefined for illegal modifiers on nodes that cannot have modifiers', () => {
+    const property = getObjectLiteralProperty('({ public a: 1 });');
+
+    expect(getTSNodeAccessibility(property)).toBeUndefined();
+  });
+
+  it.each([
+    { code: 'class A { public x = 1; }', expected: 'public' },
+    { code: 'class A { protected x = 1; }', expected: 'protected' },
+    { code: 'class A { private x = 1; }', expected: 'private' },
+    { code: 'class A { readonly x = 1; }', expected: undefined },
+  ])('returns $expected for `$code`', ({ code, expected }) => {
+    const member = getFirstClassMember(code);
+
+    expect(getTSNodeAccessibility(member)).toBe(expected);
   });
 });
