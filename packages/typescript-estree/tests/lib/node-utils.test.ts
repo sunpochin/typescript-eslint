@@ -1,6 +1,10 @@
 import * as ts from 'typescript';
 
-import { convertTokens, unescapeStringLiteralText } from '../../src/node-utils';
+import {
+  convertTokens,
+  convertTokensAndComments,
+  unescapeStringLiteralText,
+} from '../../src/node-utils';
 
 describe(convertTokens, () => {
   function getTokens(code: string): string[] {
@@ -156,6 +160,152 @@ describe(convertTokens, () => {
         "Punctuator ";" [18, 19]",
       ]
     `);
+  });
+});
+
+describe(convertTokensAndComments, () => {
+  function createSourceFile(code: string, fileName = 'test.ts'): ts.SourceFile {
+    return ts.createSourceFile(
+      fileName,
+      code,
+      { languageVersion: ts.ScriptTarget.ESNext },
+      /* setParentNodes */ true,
+    );
+  }
+
+  function formatTokens(tokens: ReturnType<typeof convertTokens>): string[] {
+    return tokens.map(
+      token =>
+        `${token.type} ${JSON.stringify(token.value)} [${token.range.join(', ')}]`,
+    );
+  }
+
+  function formatComments(
+    comments: ReturnType<typeof convertTokensAndComments>['comments'],
+  ): string[] {
+    return comments.map(
+      comment =>
+        `${comment.type} ${JSON.stringify(comment.value)} [${comment.range.join(', ')}]`,
+    );
+  }
+
+  it('converts tokens and comments in one pass without calling getChildren', () => {
+    const sourceFile = createSourceFile(
+      '/* leading */\nconst x = 1; // trailing\n',
+    );
+    const sourceFileSpy = vi.spyOn(sourceFile, 'getChildren');
+    const statementSpy = vi.spyOn(sourceFile.statements[0], 'getChildren');
+
+    const both = convertTokensAndComments(sourceFile, true, true);
+    const tokensOnly = convertTokensAndComments(sourceFile, true, false);
+    const commentsOnly = convertTokensAndComments(sourceFile, false, true);
+
+    expect(sourceFileSpy).not.toHaveBeenCalled();
+    expect(statementSpy).not.toHaveBeenCalled();
+    expect(formatTokens(both.tokens)).toStrictEqual(
+      formatTokens(tokensOnly.tokens),
+    );
+    expect(formatComments(both.comments)).toStrictEqual(
+      formatComments(commentsOnly.comments),
+    );
+    expect(tokensOnly.comments).toStrictEqual([]);
+    expect(commentsOnly.tokens).toStrictEqual([]);
+    expect(formatComments(both.comments)).toStrictEqual([
+      'Block " leading " [0, 13]',
+      'Line " trailing" [27, 38]',
+    ]);
+  });
+
+  it('skips shebang at position 0 and preserves following comments', () => {
+    const sourceFile = createSourceFile(
+      '#!/usr/bin/env node\n// after shebang\nconst x = 1;\n',
+    );
+    const { comments, tokens } = convertTokensAndComments(
+      sourceFile,
+      true,
+      true,
+    );
+
+    expect(formatComments(comments)).toStrictEqual([
+      'Line " after shebang" [20, 36]',
+    ]);
+    expect(formatTokens(tokens)).toStrictEqual([
+      'Keyword "const" [37, 42]',
+      'Identifier "x" [43, 44]',
+      'Punctuator "=" [45, 46]',
+      'Numeric "1" [47, 48]',
+      'Punctuator ";" [48, 49]',
+    ]);
+  });
+
+  it('handles empty and comment-only files', () => {
+    expect(
+      convertTokensAndComments(createSourceFile(''), true, true),
+    ).toStrictEqual({ comments: [], tokens: [] });
+
+    const commentOnly = convertTokensAndComments(
+      createSourceFile('// first\n/* second */\n'),
+      true,
+      true,
+    );
+    expect(commentOnly.tokens).toStrictEqual([]);
+    expect(formatComments(commentOnly.comments)).toStrictEqual([
+      'Line " first" [0, 8]',
+      'Block " second " [9, 21]',
+    ]);
+  });
+
+  it('excludes JSDoc type tokens while preserving JSDoc comments', () => {
+    const sourceFile = createSourceFile(
+      '/** @param {string} x */\nfunction foo(x) {}\n',
+      'test.js',
+    );
+    const { comments, tokens } = convertTokensAndComments(
+      sourceFile,
+      true,
+      true,
+    );
+
+    expect(formatComments(comments)).toStrictEqual([
+      'Block "* @param {string} x " [0, 24]',
+    ]);
+    expect(formatTokens(tokens)).toStrictEqual([
+      'Keyword "function" [25, 33]',
+      'Identifier "foo" [34, 37]',
+      'Punctuator "(" [37, 38]',
+      'Identifier "x" [38, 39]',
+      'Punctuator ")" [39, 40]',
+      'Punctuator "{" [41, 42]',
+      'Punctuator "}" [42, 43]',
+    ]);
+  });
+
+  it('handles JSX trailing trivia boundaries and JSX text', () => {
+    const sourceFile = createSourceFile(
+      'const a = <><Foo<number> /* c1 */ />/* not comment */{/* c2 */}<Bar /* c3 */>/* also text */</Bar></>; // c4\n',
+      'test.tsx',
+    );
+    const { comments } = convertTokensAndComments(sourceFile, true, true);
+
+    expect(formatComments(comments)).toStrictEqual([
+      'Block " c1 " [25, 33]',
+      'Block " c2 " [54, 62]',
+      'Block " c3 " [68, 76]',
+      'Line " c4" [103, 108]',
+    ]);
+  });
+
+  it('detects comments preceded by vertical tab, form feed, or non-ASCII whitespace', () => {
+    const sourceFile = createSourceFile(
+      '\u000b/* vt */\n\u000c/* ff */\n\u00a0// nbsp\nconst x = 1;\n',
+    );
+    const { comments } = convertTokensAndComments(sourceFile, false, true);
+
+    expect(formatComments(comments)).toStrictEqual([
+      'Block " vt " [1, 9]',
+      'Block " ff " [11, 19]',
+      'Line " nbsp" [21, 28]',
+    ]);
   });
 });
 

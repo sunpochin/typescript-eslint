@@ -7,7 +7,7 @@ declare module 'typescript' {
     parseDiagnostics: DiagnosticWithLocation[];
   }
 
-  interface JSDocContainer {
+  interface Node {
     jsDoc?: JSDoc[];
   }
 
