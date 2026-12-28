@@ -197,6 +197,47 @@ describe('convert', () => {
     checkMaps(ast);
   });
 
+  it('defers node map WeakMap insertions until first lookup', () => {
+    const ast = convertCode(`export function foo() { return 1; }`);
+    const originalSet = WeakMap.prototype.set;
+    let esTreeMapSetCalls = 0;
+    let tsMapSetCalls = 0;
+    let esTreeMap: unknown;
+    let tsMap: unknown;
+
+    WeakMap.prototype.set = function (key, value) {
+      if (this === esTreeMap) {
+        esTreeMapSetCalls++;
+      } else if (this === tsMap) {
+        tsMapSetCalls++;
+      }
+      return originalSet.call(this, key, value);
+    };
+
+    try {
+      const instance = new Converter(ast, {
+        shouldPreserveNodeMaps: true,
+      });
+      const maps = instance.getASTMaps();
+      esTreeMap = maps.esTreeNodeToTSNodeMap;
+      tsMap = maps.tsNodeToESTreeNodeMap;
+
+      const program = instance.convertProgram();
+
+      expect(esTreeMapSetCalls).toBe(0);
+      expect(tsMapSetCalls).toBe(0);
+
+      expect(maps.esTreeNodeToTSNodeMap.get(program)).toBe(ast);
+      expect(esTreeMapSetCalls).toBeGreaterThan(0);
+      expect(tsMapSetCalls).toBe(0);
+
+      expect(maps.tsNodeToESTreeNodeMap.get(ast)).toBe(program);
+      expect(tsMapSetCalls).toBeGreaterThan(0);
+    } finally {
+      WeakMap.prototype.set = originalSet;
+    }
+  });
+
   /* eslint-disable @typescript-eslint/dot-notation */
   describe('createNode', () => {
     it('should correctly create node with range and loc set', () => {

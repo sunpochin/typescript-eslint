@@ -13,6 +13,7 @@ import type { TSESTree, TSESTreeToTSNode, TSNode } from './ts-estree';
 import { checkSyntaxError } from './check-syntax-errors';
 import { getImportClausePhaseModifier } from './getImportClausePhaseModifier';
 import { getDecorators, getModifiers } from './getModifiers';
+import { LazyWeakMap } from './lazy-weak-map';
 import {
   canContainDirective,
   createError,
@@ -70,9 +71,11 @@ export interface ASTMaps {
 export class Converter {
   private allowPattern = false;
   private readonly ast: ts.SourceFile;
-  private readonly esTreeNodeToTSNodeMap = new WeakMap();
+  private readonly esTreeNodeToTSNodeMap = new LazyWeakMap<object, any>();
   private readonly options: ConverterOptions;
-  private readonly tsNodeToESTreeNodeMap = new WeakMap();
+  private readonly tsNodeToESTreeNodeMap = new LazyWeakMap<object, any>({
+    keepFirst: true,
+  });
 
   /**
    * Converts a TypeScript node into an ESTree node
@@ -2930,7 +2933,7 @@ export class Converter {
     result.loc ??= getLocFor(result.range, this.ast);
 
     if (result && this.options.shouldPreserveNodeMaps) {
-      this.esTreeNodeToTSNodeMap.set(result, node);
+      this.esTreeNodeToTSNodeMap.add(result, node);
     }
     return result as T;
   }
@@ -3128,12 +3131,8 @@ export class Converter {
     node: ts.Node,
     result: TSESTree.Node | null,
   ): void {
-    if (
-      result &&
-      this.options.shouldPreserveNodeMaps &&
-      !this.tsNodeToESTreeNodeMap.has(node)
-    ) {
-      this.tsNodeToESTreeNodeMap.set(node, result);
+    if (result && this.options.shouldPreserveNodeMaps) {
+      this.tsNodeToESTreeNodeMap.add(node, result);
     }
   }
 }
