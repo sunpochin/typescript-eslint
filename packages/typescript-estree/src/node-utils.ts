@@ -223,16 +223,104 @@ export function getBinaryExpressionType(
 }
 
 /**
+ * Returns the 0-based index of the last line starting at or before `pos`.
+ * When `lineHint` is provided, gallops from it so nearby lookups avoid a full binary search.
+ */
+function findLine(
+  lineStarts: readonly number[],
+  pos: number,
+  lineHint?: number,
+): number {
+  const count = lineStarts.length;
+  let low = 0;
+  let high = count;
+
+  if (lineHint != null && lineHint >= 0 && lineHint < count) {
+    if (lineStarts[lineHint] <= pos) {
+      low = lineHint;
+      let step = 1;
+      high = low + 1;
+      while (high < count && lineStarts[high] <= pos) {
+        low = high;
+        step *= 2;
+        high = low + step;
+      }
+      if (high > count) {
+        high = count;
+      }
+    } else {
+      high = lineHint;
+      let step = 1;
+      low = high - 1;
+      while (low > 0 && lineStarts[low] > pos) {
+        high = low;
+        step *= 2;
+        low = high - step;
+      }
+      if (low < 0) {
+        low = 0;
+      }
+    }
+  }
+
+  // Invariant: lineStarts[low] <= pos (or low === 0) and high === count or lineStarts[high] > pos.
+  while (low + 1 < high) {
+    const middle = (low + high) >>> 1;
+    if (lineStarts[middle] <= pos) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+
+  return low;
+}
+
+/**
+ * Returns line and column data for the given position using a precomputed line-start table.
+ */
+export function getPositionFor(
+  pos: number,
+  lineStarts: readonly number[],
+  lineHint?: number,
+): TSESTree.Position {
+  const line = findLine(lineStarts, pos, lineHint);
+  return {
+    column: pos - lineStarts[line],
+    line: line + 1,
+  };
+}
+
+/**
  * Returns line and column data for the given positions
  */
 export function getLineAndCharacterFor(
   pos: number,
   ast: ts.SourceFile,
 ): TSESTree.Position {
-  const loc = ast.getLineAndCharacterOfPosition(pos);
+  return getPositionFor(pos, ast.getLineStarts());
+}
+
+/**
+ * Returns line and column data for the given start and end positions
+ * using a precomputed line-start table.
+ */
+export function getLocForPositions(
+  start: number,
+  end: number,
+  lineStarts: readonly number[],
+  lineHint?: number,
+): TSESTree.SourceLocation {
+  const startLine = findLine(lineStarts, start, lineHint);
+  const endLine =
+    end >= start &&
+    (startLine + 1 === lineStarts.length || lineStarts[startLine + 1] > end)
+      ? startLine
+      : findLine(lineStarts, end, end >= start ? startLine : undefined);
+
   return {
-    column: loc.character,
-    line: loc.line + 1,
+    end: { column: end - lineStarts[endLine], line: endLine + 1 },
+    start: { column: start - lineStarts[startLine], line: startLine + 1 },
   };
 }
 
@@ -244,8 +332,7 @@ export function getLocFor(
   range: TSESTree.Range,
   ast: ts.SourceFile,
 ): TSESTree.SourceLocation {
-  const [start, end] = range.map(pos => getLineAndCharacterFor(pos, ast));
-  return { end, start };
+  return getLocForPositions(range[0], range[1], ast.getLineStarts());
 }
 
 /**
@@ -568,6 +655,8 @@ export function getTokenType(
 export function convertToken(
   token: ts.Token<ts.TokenSyntaxKind>,
   ast: ts.SourceFile,
+  lineStarts: readonly number[] = ast.getLineStarts(),
+  lineHint?: number,
 ): TSESTree.Token {
   const start =
     token.kind === SyntaxKind.JsxText
@@ -577,7 +666,7 @@ export function convertToken(
   const value = ast.text.slice(start, end);
   const tokenType = getTokenType(token);
   const range: TSESTree.Range = [start, end];
-  const loc = getLocFor(range, ast);
+  const loc = getLocForPositions(start, end, lineStarts, lineHint);
 
   if (tokenType === AST_TOKEN_TYPES.RegularExpression) {
     return {
@@ -618,6 +707,9 @@ export function convertToken(
  */
 export function convertTokens(ast: ts.SourceFile): TSESTree.Token[] {
   const result: TSESTree.Token[] = [];
+  const lineStarts = ast.getLineStarts();
+  let lineHint = 0;
+
   /**
    * @param node the ts.Node
    */
@@ -630,13 +722,14 @@ export function convertTokens(ast: ts.SourceFile): TSESTree.Token[] {
 
     const { kind } = node;
     if (isToken(node) && kind !== SyntaxKind.EndOfFileToken) {
-      const token = convertToken(node, ast);
+      const token = convertToken(node, ast, lineStarts, lineHint);
+      lineHint = token.loc.end.line - 1;
 
       // TypeScript drops first half of a `<<` in some cases.
       // Gating on `kind` (a cheap check) keeps the rest of the check,
       // which has to look at the text, off the hot path.
       if (kind === SyntaxKind.LessThanToken) {
-        addMissingLessThanToken(result, token, ast);
+        addMissingLessThanToken(result, token, ast, lineStarts, lineHint);
       }
 
       result.push(token);
@@ -672,6 +765,8 @@ function addMissingLessThanToken(
   result: TSESTree.Token[],
   token: TSESTree.Token,
   ast: ts.SourceFile,
+  lineStarts: readonly number[],
+  lineHint: number,
 ): void {
   if (result.length === 0) {
     return;
@@ -684,10 +779,11 @@ function addMissingLessThanToken(
     currentTokenStart > previousTokenEnd &&
     ast.text[currentTokenStart - 1] === '<'
   ) {
-    const range: TSESTree.Range = [currentTokenStart - 1, currentTokenStart];
+    const start = currentTokenStart - 1;
+    const range: TSESTree.Range = [start, currentTokenStart];
     result.push({
       type: AST_TOKEN_TYPES.Punctuator,
-      loc: getLocFor(range, ast),
+      loc: getLocForPositions(start, currentTokenStart, lineStarts, lineHint),
       range,
       value: '<',
     });

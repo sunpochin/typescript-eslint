@@ -3,7 +3,7 @@ import * as ts from 'typescript';
 
 import type { TSESTree } from './ts-estree';
 
-import { getLocFor } from './node-utils';
+import { getLocForPositions } from './node-utils';
 import { AST_TOKEN_TYPES } from './ts-estree';
 
 /**
@@ -13,6 +13,9 @@ import { AST_TOKEN_TYPES } from './ts-estree';
  * @private
  */
 export function convertComments(ast: ts.SourceFile): TSESTree.Comment[] {
+  const lineStarts = ast.getLineStarts();
+  let lineHint = 0;
+
   return Array.from(
     tsutils.iterateComments(ast),
     ({ end, kind, pos, value }) => {
@@ -21,7 +24,8 @@ export function convertComments(ast: ts.SourceFile): TSESTree.Comment[] {
           ? AST_TOKEN_TYPES.Line
           : AST_TOKEN_TYPES.Block;
       const range: TSESTree.Range = [pos, end];
-      const loc = getLocFor(range, ast);
+      const loc = getLocForPositions(pos, end, lineStarts, lineHint);
+      lineHint = loc.end.line - 1;
 
       return {
         type,

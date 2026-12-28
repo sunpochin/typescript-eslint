@@ -1,6 +1,13 @@
 import * as ts from 'typescript';
 
-import { convertTokens, unescapeStringLiteralText } from '../../src/node-utils';
+import {
+  convertTokens,
+  getLineAndCharacterFor,
+  getLocFor,
+  getLocForPositions,
+  getPositionFor,
+  unescapeStringLiteralText,
+} from '../../src/node-utils';
 
 describe(convertTokens, () => {
   function getTokens(code: string): string[] {
@@ -199,5 +206,87 @@ describe(unescapeStringLiteralText, () => {
         'a\n&lt;&gt;&quot;&apos;&amp;&copy;&#8710;&rx;&#128514;&#0;&#1;',
       ),
     ).toBe(`a\n<>"'&©∆&rx;😂\u0000\u0001`);
+  });
+});
+
+describe('line and location lookups', () => {
+  function createSourceFile(code: string): ts.SourceFile {
+    return ts.createSourceFile(
+      'test.ts',
+      code,
+      { languageVersion: ts.ScriptTarget.ESNext },
+      true,
+    );
+  }
+
+  function expectedPosition(sourceFile: ts.SourceFile, pos: number) {
+    const { character, line } = sourceFile.getLineAndCharacterOfPosition(pos);
+    return { column: character, line: line + 1 };
+  }
+
+  it('matches TypeScript line and column across LF, CRLF, CR, and Unicode line breaks', () => {
+    const code = 'first\nsecond\r\nthird\rfourth\u2028fifth\u2029sixth';
+    const sourceFile = createSourceFile(code);
+    const lineStarts = sourceFile.getLineStarts();
+
+    for (let pos = 0; pos <= code.length + 2; pos++) {
+      const expected = expectedPosition(sourceFile, pos);
+      expect(getLineAndCharacterFor(pos, sourceFile)).toEqual(expected);
+      expect(getPositionFor(pos, lineStarts)).toEqual(expected);
+
+      for (const hint of [-1, 0, 2, lineStarts.length - 1, lineStarts.length]) {
+        expect(getPositionFor(pos, lineStarts, hint)).toEqual(expected);
+      }
+    }
+  });
+
+  it('handles empty files and single-line files', () => {
+    const empty = createSourceFile('');
+    expect(getLineAndCharacterFor(0, empty)).toEqual({ column: 0, line: 1 });
+    expect(getLocFor([0, 0], empty)).toEqual({
+      end: { column: 0, line: 1 },
+      start: { column: 0, line: 1 },
+    });
+
+    const singleLine = createSourceFile('const x = 1;');
+    expect(getLocFor([6, 7], singleLine)).toEqual({
+      end: { column: 7, line: 1 },
+      start: { column: 6, line: 1 },
+    });
+  });
+
+  it('matches TypeScript across multi-line ranges, zero-width ranges, reversed ranges, and hints', () => {
+    const lines = Array.from({ length: 150 }, (_, index) => `line_${index};`);
+    const code = lines.join('\n');
+    const sourceFile = createSourceFile(code);
+    const lineStarts = sourceFile.getLineStarts();
+
+    const ranges: [number, number][] = [
+      [0, 0],
+      [0, 5],
+      [lineStarts[1], lineStarts[1] + 3],
+      [lineStarts[10], lineStarts[10]],
+      [lineStarts[10], lineStarts[11] + 2],
+      [lineStarts[10], lineStarts[140] + 4],
+      [lineStarts[149], code.length],
+      [lineStarts[100], lineStarts[5]],
+    ];
+
+    const hints = [undefined, -1, 0, 1, 9, 10, 11, 50, 149, 200];
+
+    for (const [start, end] of ranges) {
+      const expected = {
+        end: expectedPosition(sourceFile, end),
+        start: expectedPosition(sourceFile, start),
+      };
+
+      expect(getLocFor([start, end], sourceFile)).toEqual(expected);
+
+      for (const hint of hints) {
+        expect(getLocForPositions(start, end, lineStarts, hint)).toEqual(
+          expected,
+        );
+      }
+    }
   });
 });

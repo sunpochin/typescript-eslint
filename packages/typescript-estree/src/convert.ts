@@ -20,9 +20,9 @@ import {
   getBinaryExpressionType,
   getDeclarationKind,
   getLastModifier,
-  getLineAndCharacterFor,
-  getLocFor,
+  getLocForPositions,
   getNamespaceModifiers,
+  getPositionFor,
   getRange,
   getTextForTokenKind,
   getTSNodeAccessibility,
@@ -71,6 +71,8 @@ export class Converter {
   private allowPattern = false;
   private readonly ast: ts.SourceFile;
   private readonly esTreeNodeToTSNodeMap = new WeakMap();
+  private lineHint = 0;
+  private readonly lineStarts: readonly number[];
   private readonly options: ConverterOptions;
   private readonly tsNodeToESTreeNodeMap = new WeakMap();
 
@@ -82,6 +84,7 @@ export class Converter {
    */
   constructor(ast: ts.SourceFile, options?: ConverterOptions) {
     this.ast = ast;
+    this.lineStarts = ast.getLineStarts();
     this.options = { ...options };
   }
 
@@ -91,6 +94,23 @@ export class Converter {
     }
 
     checkSyntaxError(node, parent, this.allowPattern);
+  }
+
+  #getLoc(range: TSESTree.Range): TSESTree.SourceLocation {
+    const loc = getLocForPositions(
+      range[0],
+      range[1],
+      this.lineStarts,
+      this.lineHint,
+    );
+    this.lineHint = loc.end.line - 1;
+    return loc;
+  }
+
+  #getPosition(pos: number): TSESTree.Position {
+    const position = getPositionFor(pos, this.lineStarts, this.lineHint);
+    this.lineHint = position.line - 1;
+    return position;
   }
 
   #isValidEscape(text: string): boolean {
@@ -351,7 +371,7 @@ export class Converter {
         : 1;
     const annotationStartCol = child.getFullStart() - offset;
     const range: TSESTree.Range = [annotationStartCol, child.end];
-    const loc = getLocFor(range, this.ast);
+    const loc = this.#getLoc(range);
 
     return {
       type: AST_NODE_TYPES.TSTypeAnnotation,
@@ -433,7 +453,7 @@ export class Converter {
 
     return {
       type: AST_NODE_TYPES.TSTypeParameterDeclaration,
-      loc: getLocFor(range, this.ast),
+      loc: this.#getLoc(range),
       range,
       params: this.convertChildren(typeParameters),
     } as TSESTree.TSTypeParameterDeclaration;
@@ -665,11 +685,11 @@ export class Converter {
   ): void {
     if (childRange[0] < result.range[0]) {
       result.range[0] = childRange[0];
-      result.loc.start = getLineAndCharacterFor(result.range[0], this.ast);
+      result.loc.start = this.#getPosition(result.range[0]);
     }
     if (childRange[1] > result.range[1]) {
       result.range[1] = childRange[1];
-      result.loc.end = getLineAndCharacterFor(result.range[1], this.ast);
+      result.loc.end = this.#getPosition(result.range[1]);
     }
   }
 
@@ -1512,7 +1532,7 @@ export class Converter {
           if (modifiers) {
             // AssignmentPattern should not contain modifiers in range
             result.range[0] = parameter.range[0];
-            result.loc = getLocFor(result.range, this.ast);
+            result.loc = this.#getLoc(result.range);
           }
         } else {
           parameter = result = this.convertChild(node.name, parent);
@@ -1529,10 +1549,7 @@ export class Converter {
         if (node.questionToken) {
           if (node.questionToken.end > parameter.range[1]) {
             parameter.range[1] = node.questionToken.end;
-            parameter.loc.end = getLineAndCharacterFor(
-              parameter.range[1],
-              this.ast,
-            );
+            parameter.loc.end = this.#getPosition(parameter.range[1]);
           }
           parameter.optional = true;
         }
@@ -2927,7 +2944,7 @@ export class Converter {
   ): T {
     const result = data;
     result.range ??= getRange(node, this.ast);
-    result.loc ??= getLocFor(result.range, this.ast);
+    result.loc ??= this.#getLoc(result.range);
 
     if (result && this.options.shouldPreserveNodeMaps) {
       this.esTreeNodeToTSNodeMap.set(result, node);
@@ -3077,7 +3094,7 @@ export class Converter {
         : findNextToken(exportKeyword, exportKeyword.parent, this.ast);
 
       result.range[0] = varToken!.getStart(this.ast);
-      result.loc = getLocFor(result.range, this.ast);
+      result.loc = this.#getLoc(result.range);
 
       if (declarationIsDefault) {
         return this.createNode<TSESTree.ExportDefaultDeclaration>(node, {
