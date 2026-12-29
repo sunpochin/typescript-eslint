@@ -1509,6 +1509,142 @@ type S<T> = (x: S<[T]>) => void;
 declare const r: R<string>;
 r as S<string>;
     `,
+    `
+const state: 'expired' | 'pending' = 'pending';
+
+function main() {
+  return {
+    type: \`\${state}Request\` as \`\${typeof state}Request\`,
+  };
+}
+    `,
+    `
+function fn(w: 'a' | 'b') {
+  const pattern = \`\${w}\` as \`\${typeof w}\`;
+  return pattern;
+}
+    `,
+    `
+declare const id: string;
+const key = \`prefix-\${id}\` as \`prefix-\${string}\`;
+    `,
+    `
+declare const state: 'expired' | 'pending';
+const value = (Math.random() > 0.5 ? \`\${state}Request\` : 'other') as
+  \`\${typeof state}Request\` | 'other';
+    `,
+    `
+declare const state: 'expired' | 'pending';
+declare const maybe: number | undefined;
+const value = (maybe ?? \`\${state}Request\`) as number | \`\${typeof state}Request\`;
+    `,
+    `
+declare const state: 'expired' | 'pending';
+const value = (0, \`\${state}Request\`) as \`\${typeof state}Request\`;
+    `,
+    `
+async function fn(state: 'a' | 'b') {
+  const value = (await \`\${state}Request\`) as \`\${typeof state}Request\`;
+  return value;
+}
+    `,
+    `
+declare const state: 'expired' | 'pending';
+const value = (
+  Math.random() > 0.5 ? \`\${state}Request\` : undefined
+)! as \`\${typeof state}Request\`;
+    `,
+    `
+type ValuePath = 'values' | \`values.\${string}\`;
+declare function apply(paths: ValuePath[]): void;
+export function update(ids: (string | undefined)[]) {
+  apply(ids.map(id => (id ? \`values.\${id}\` : 'values') as ValuePath));
+}
+    `,
+    "let a = (Date.now() % 2 ? 'a' : 'b') as 'a' | 'b';",
+    `
+declare const state: 'a' | 'b';
+let a = (Date.now() % 2 ? state : 'c') as 'a' | 'b' | 'c';
+    `,
+    `
+const obj = {
+  type: (Date.now() % 2 ? 'a' : 'b') as 'a' | 'b',
+};
+    `,
+    `
+class Example {
+  type = (Date.now() % 2 ? 'a' : 'b') as 'a' | 'b';
+}
+    `,
+    'let a = (Date.now() % 2 ? 1 : 2) as 1 | 2;',
+    'let a = (Date.now() % 2 ? 1n : 2n) as 1n | 2n;',
+    "let a = (Date.now() % 2 ? true : 'a') as true | 'a';",
+    'let a = (Date.now() % 2 ? -1 : +2) as -1 | 2;',
+    `
+declare const flag: true;
+let a = !flag as false;
+    `,
+    "let a = (Date.now() % 2 ? `a` : `b`) as 'a' | 'b';",
+    `
+declare const a: 'a' | undefined;
+let b = (a ?? 'b') as 'a' | 'b';
+    `,
+    `
+declare const cond: boolean;
+let b = (cond && 'a') as false | 'a';
+    `,
+    "let b = (0, 'a') as 'a';",
+    `
+declare const maybe: 'b' | undefined;
+let b = (Date.now() % 2 ? 'a' : maybe)! as 'a' | 'b';
+    `,
+    `
+async function fn() {
+  let b = (await (Date.now() % 2 ? 'a' : 'b')) as 'a' | 'b';
+  return b;
+}
+    `,
+    "let b = (Date.now() % 2 ? 'a' : 'b') satisfies 'a' | 'b' as 'a' | 'b';",
+    `
+const a = Date.now() % 2 ? 'a' : 'b';
+let b = a as 'a' | 'b';
+    `,
+    `
+class Foo {
+  readonly bar = Date.now() % 2 ? 'a' : 'b';
+}
+declare const foo: Foo;
+let b = foo.bar as 'a' | 'b';
+    `,
+    `
+namespace N {
+  export const a = 'a';
+}
+import a = N.a;
+let b = a as 'a';
+    `,
+    `
+enum E {
+  A = 'a',
+  B = 'b',
+  C = 'c',
+}
+let a = (Date.now() % 2 ? E.A : E.B) as E.A | E.B;
+    `,
+    `
+enum E {
+  A = 'a',
+  B = 'b',
+  C = 'c',
+}
+let a = E['A'] as E.A;
+    `,
+    `
+function get() {
+  return Date.now() % 2 ? 'a' : 'b';
+}
+let a = get() as 'a' | 'b';
+    `,
   ],
 
   invalid: [
@@ -5519,6 +5655,361 @@ type RecursiveMethod<Options = {}> = (<NewOptions = {}>(
 declare const recursiveMethod: RecursiveMethod;
 
 recursiveMethod;
+      `,
+    },
+    {
+      code: `
+const state: 'expired' | 'pending' = 'pending';
+
+function main() {
+  return {
+    type: state as 'expired' | 'pending',
+  };
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          endColumn: 41,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+const state: 'expired' | 'pending' = 'pending';
+
+function main() {
+  return {
+    type: state,
+  };
+}
+      `,
+    },
+    {
+      code: `
+const state: 'expired' | 'pending' = 'pending';
+
+class Example {
+  type = state as 'expired' | 'pending';
+}
+      `,
+      errors: [
+        {
+          column: 10,
+          endColumn: 40,
+          endLine: 5,
+          line: 5,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+const state: 'expired' | 'pending' = 'pending';
+
+class Example {
+  type = state;
+}
+      `,
+    },
+    {
+      code: `
+class Foo {
+  readonly bar = (Date.now() % 2 ? 'a' : 'b') as 'a' | 'b';
+}
+      `,
+      errors: [
+        {
+          column: 18,
+          endColumn: 59,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+class Foo {
+  readonly bar = (Date.now() % 2 ? 'a' : 'b');
+}
+      `,
+    },
+    {
+      code: "const a = (Date.now() % 2 ? 'a' : 'b') as 'a' | 'b';",
+      errors: [
+        {
+          column: 11,
+          endColumn: 52,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: "const a = (Date.now() % 2 ? 'a' : 'b');",
+    },
+    {
+      code: "let a: 'a' | 'b' = (Date.now() % 2 ? 'a' : 'b') as 'a' | 'b';",
+      errors: [
+        {
+          column: 20,
+          endColumn: 61,
+          endLine: 1,
+          line: 1,
+          messageId: 'contextuallyUnnecessary',
+        },
+      ],
+      output: "let a: 'a' | 'b' = (Date.now() % 2 ? 'a' : 'b');",
+    },
+    {
+      code: `
+declare const id: string;
+const key = \`prefix-\${id}\` as string;
+      `,
+      errors: [
+        {
+          column: 13,
+          endColumn: 37,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+declare const id: string;
+const key = \`prefix-\${id}\`;
+      `,
+    },
+    {
+      code: `
+const a = 'a' as const;
+let b = a as 'a';
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 17,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+const a = 'a' as const;
+let b = a;
+      `,
+    },
+    {
+      code: `
+class Foo {
+  readonly bar: 'a' | 'b' = 'a';
+}
+declare const foo: Foo;
+let b = foo.bar as 'a' | 'b';
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 29,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+class Foo {
+  readonly bar: 'a' | 'b' = 'a';
+}
+declare const foo: Foo;
+let b = foo.bar;
+      `,
+    },
+    {
+      code: `
+declare function get(): 'a' | 'b';
+let a = get() as 'a' | 'b';
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+declare function get(): 'a' | 'b';
+let a = get();
+      `,
+    },
+    {
+      code: `
+function id<T>(value: T): T {
+  return value;
+}
+declare const state: 'a' | 'b';
+let a = id(state) as 'a' | 'b';
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 31,
+          endLine: 6,
+          line: 6,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+    },
+    {
+      code: `
+enum E {
+  A = 'a',
+  B = 'b',
+}
+let a = (Date.now() % 2 ? E.A : E.B) as E.A | E.B;
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 50,
+          endLine: 6,
+          line: 6,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+enum E {
+  A = 'a',
+  B = 'b',
+}
+let a = (Date.now() % 2 ? E.A : E.B);
+      `,
+    },
+    {
+      code: 'let a = (Date.now() % 2 ? true : false) as boolean;',
+      errors: [
+        {
+          column: 9,
+          endColumn: 51,
+          endLine: 1,
+          line: 1,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: 'let a = (Date.now() % 2 ? true : false);',
+    },
+    {
+      code: `
+function id<T>(value: T): T {
+  return value;
+}
+let a = id(Date.now() % 2 ? 'a' : 'b') as 'a' | 'b';
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 52,
+          endLine: 5,
+          line: 5,
+          messageId: 'contextuallyInferredTypeArguments',
+        },
+      ],
+    },
+    {
+      code: `
+declare const state: 'expired' | 'pending';
+const value = \`\${state}Request\` satisfies \`\${typeof state}Request\`;
+let copy = value as \`\${typeof state}Request\`;
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 45,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+declare const state: 'expired' | 'pending';
+const value = \`\${state}Request\` satisfies \`\${typeof state}Request\`;
+let copy = value;
+      `,
+    },
+    {
+      code: `
+declare const a: 'a';
+declare const b: 'b';
+let c = (Date.now() % 2 ? a : b) as 'a' | 'b';
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 46,
+          endLine: 4,
+          line: 4,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+declare const a: 'a';
+declare const b: 'b';
+let c = (Date.now() % 2 ? a : b);
+      `,
+    },
+    {
+      code: `
+declare const arr: ('a' | 'b')[];
+let a = arr[0] as 'a' | 'b';
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 28,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+declare const arr: ('a' | 'b')[];
+let a = arr[0];
+      `,
+    },
+    {
+      code: `
+declare const obj: Record<'k', 'a' | 'b'>;
+let a = obj.k as 'a' | 'b';
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 27,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+declare const obj: Record<'k', 'a' | 'b'>;
+let a = obj.k;
+      `,
+    },
+    {
+      code: `
+const a = 'a' as const;
+let b = (Date.now() % 2 ? a : a) as 'a';
+      `,
+      errors: [
+        {
+          column: 9,
+          endColumn: 40,
+          endLine: 3,
+          line: 3,
+          messageId: 'unnecessaryAssertion',
+        },
+      ],
+      output: `
+const a = 'a' as const;
+let b = (Date.now() % 2 ? a : a);
       `,
     },
   ],

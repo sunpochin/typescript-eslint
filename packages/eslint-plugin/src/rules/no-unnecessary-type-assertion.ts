@@ -184,11 +184,185 @@ export default createRule<Options, MessageIds>({
       );
     }
 
-    function isTemplateLiteralWithExpressions(expression: TSESTree.Expression) {
+    function containsTemplateLiteralWithExpressions(
+      expression: TSESTree.Expression,
+    ): boolean {
+      switch (expression.type) {
+        case AST_NODE_TYPES.TemplateLiteral:
+          return expression.expressions.length !== 0;
+        case AST_NODE_TYPES.ConditionalExpression:
+          return (
+            containsTemplateLiteralWithExpressions(expression.consequent) ||
+            containsTemplateLiteralWithExpressions(expression.alternate)
+          );
+        case AST_NODE_TYPES.LogicalExpression:
+          return (
+            containsTemplateLiteralWithExpressions(expression.left) ||
+            containsTemplateLiteralWithExpressions(expression.right)
+          );
+        case AST_NODE_TYPES.SequenceExpression:
+          return containsTemplateLiteralWithExpressions(
+            nullThrows(
+              expression.expressions.at(-1),
+              'Expected SequenceExpression to have at least one expression',
+            ),
+          );
+        case AST_NODE_TYPES.AwaitExpression:
+          return containsTemplateLiteralWithExpressions(expression.argument);
+        case AST_NODE_TYPES.TSNonNullExpression:
+          return containsTemplateLiteralWithExpressions(expression.expression);
+        default:
+          return false;
+      }
+    }
+
+    function canReferenceProduceFreshLiteral(
+      expression:
+        | ts.ElementAccessExpression
+        | ts.Identifier
+        | ts.PropertyAccessExpression,
+      seen: Set<ts.Node>,
+    ): boolean {
+      if (
+        ts.isPropertyAccessExpression(expression) ||
+        ts.isElementAccessExpression(expression)
+      ) {
+        const objectSymbol = checker
+          .getTypeAtLocation(expression.expression)
+          .getSymbol();
+        if (
+          objectSymbol != null &&
+          tsutils.isSymbolFlagSet(objectSymbol, ts.SymbolFlags.Enum)
+        ) {
+          return true;
+        }
+      }
+
+      let symbol = checker.getSymbolAtLocation(expression);
+      if (
+        symbol != null &&
+        tsutils.isSymbolFlagSet(symbol, ts.SymbolFlags.Alias)
+      ) {
+        symbol = checker.getAliasedSymbol(symbol);
+      }
+      if (symbol == null) {
+        return false;
+      }
+
+      const declaration = symbol.valueDeclaration;
+      if (declaration == null || seen.has(declaration)) {
+        return false;
+      }
+      seen.add(declaration);
+
+      if (
+        ts.isVariableDeclaration(declaration) &&
+        ts.isVariableDeclarationList(declaration.parent) &&
+        (declaration.parent.flags & ts.NodeFlags.Const) !== 0 &&
+        declaration.type == null &&
+        declaration.initializer != null
+      ) {
+        return canExpressionProduceFreshLiteral(declaration.initializer, seen);
+      }
+
+      if (
+        ts.isPropertyDeclaration(declaration) &&
+        tsutils.includesModifier(
+          getModifiers(declaration),
+          ts.SyntaxKind.ReadonlyKeyword,
+        ) &&
+        declaration.type == null &&
+        declaration.initializer != null
+      ) {
+        return canExpressionProduceFreshLiteral(declaration.initializer, seen);
+      }
+
+      return false;
+    }
+
+    function canCallProduceFreshLiteral(
+      expression: ts.CallExpression,
+    ): boolean {
+      const signature = checker.getResolvedSignature(expression);
+      const declaration = signature?.declaration;
       return (
-        expression.type === AST_NODE_TYPES.TemplateLiteral &&
-        expression.expressions.length !== 0
+        declaration != null &&
+        ts.isFunctionLike(declaration) &&
+        declaration.type == null
       );
+    }
+
+    function canExpressionProduceFreshLiteral(
+      expression: ts.Expression,
+      seen = new Set<ts.Node>(),
+    ): boolean {
+      if (ts.isParenthesizedExpression(expression)) {
+        return canExpressionProduceFreshLiteral(expression.expression, seen);
+      }
+
+      if (
+        ts.isStringLiteralLike(expression) ||
+        ts.isNumericLiteral(expression) ||
+        ts.isBigIntLiteral(expression) ||
+        expression.kind === ts.SyntaxKind.TrueKeyword ||
+        expression.kind === ts.SyntaxKind.FalseKeyword
+      ) {
+        return true;
+      }
+
+      if (ts.isPrefixUnaryExpression(expression)) {
+        return (
+          expression.operator === ts.SyntaxKind.ExclamationToken ||
+          canExpressionProduceFreshLiteral(expression.operand, seen)
+        );
+      }
+
+      if (ts.isConditionalExpression(expression)) {
+        return (
+          canExpressionProduceFreshLiteral(expression.whenTrue, seen) ||
+          canExpressionProduceFreshLiteral(expression.whenFalse, seen)
+        );
+      }
+
+      if (ts.isBinaryExpression(expression)) {
+        if (
+          expression.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+          expression.operatorToken.kind ===
+            ts.SyntaxKind.AmpersandAmpersandToken ||
+          expression.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken
+        ) {
+          return (
+            canExpressionProduceFreshLiteral(expression.left, seen) ||
+            canExpressionProduceFreshLiteral(expression.right, seen)
+          );
+        }
+        return (
+          expression.operatorToken.kind === ts.SyntaxKind.CommaToken &&
+          canExpressionProduceFreshLiteral(expression.right, seen)
+        );
+      }
+
+      if (
+        ts.isNonNullExpression(expression) ||
+        ts.isAwaitExpression(expression) ||
+        ts.isSatisfiesExpression(expression)
+      ) {
+        return canExpressionProduceFreshLiteral(expression.expression, seen);
+      }
+
+      if (
+        ts.isIdentifier(expression) ||
+        ts.isPropertyAccessExpression(expression) ||
+        ts.isElementAccessExpression(expression)
+      ) {
+        return canReferenceProduceFreshLiteral(expression, seen);
+      }
+
+      if (ts.isCallExpression(expression)) {
+        return canCallProduceFreshLiteral(expression);
+      }
+
+      return false;
     }
 
     function isImplicitlyNarrowedLiteralDeclaration({
@@ -199,7 +373,7 @@ export default createRule<Options, MessageIds>({
        * Even on `const` variable declarations, template literals with expressions can sometimes be widened without a type assertion.
        * @see https://github.com/typescript-eslint/typescript-eslint/issues/8737
        */
-      if (isTemplateLiteralWithExpressions(expression)) {
+      if (containsTemplateLiteralWithExpressions(expression)) {
         return false;
       }
 
@@ -217,7 +391,7 @@ export default createRule<Options, MessageIds>({
     function isLiteralUnaffectedByConstAssertion(
       node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
     ): boolean {
-      if (isTemplateLiteralWithExpressions(node.expression)) {
+      if (containsTemplateLiteralWithExpressions(node.expression)) {
         return false;
       }
 
@@ -1136,7 +1310,7 @@ export default createRule<Options, MessageIds>({
        * typing still accepts them, so the assertion may be required.
        * @see https://github.com/typescript-eslint/typescript-eslint/issues/12276
        */
-      if (isTemplateLiteralWithExpressions(node.expression)) {
+      if (containsTemplateLiteralWithExpressions(node.expression)) {
         return true;
       }
 
@@ -1297,6 +1471,41 @@ export default createRule<Options, MessageIds>({
       }
     }
 
+    function wouldSameTypeBeInferred(
+      node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion,
+      castType: ts.Type,
+      castTypeIsLiteral: boolean,
+      typeAnnotationIsConstAssertion: boolean,
+    ): boolean {
+      if (typeAnnotationIsConstAssertion) {
+        return (
+          castTypeIsLiteral &&
+          (isImplicitlyNarrowedLiteralDeclaration(node) ||
+            isLiteralUnaffectedByConstAssertion(node))
+        );
+      }
+
+      const baseType = checker.getBaseTypeOfLiteralType(castType);
+      if (
+        baseType === castType ||
+        checker.isTypeAssignableTo(baseType, castType)
+      ) {
+        return true;
+      }
+
+      if (containsTemplateLiteralWithExpressions(node.expression)) {
+        return false;
+      }
+
+      if (isImplicitlyNarrowedLiteralDeclaration(node)) {
+        return true;
+      }
+
+      return !canExpressionProduceFreshLiteral(
+        services.esTreeNodeToTSNodeMap.get(node).expression,
+      );
+    }
+
     return defineRuleListener({
       'TSAsExpression, TSTypeAssertion'(node): void {
         if (
@@ -1327,13 +1536,16 @@ export default createRule<Options, MessageIds>({
           castType,
           node.expression,
         );
-        const wouldSameTypeBeInferred = castTypeIsLiteral
-          ? isImplicitlyNarrowedLiteralDeclaration(node) ||
-            (typeAnnotationIsConstAssertion &&
-              isLiteralUnaffectedByConstAssertion(node))
-          : !typeAnnotationIsConstAssertion;
 
-        if (typeIsUnchanged && wouldSameTypeBeInferred) {
+        if (
+          typeIsUnchanged &&
+          wouldSameTypeBeInferred(
+            node,
+            castType,
+            castTypeIsLiteral,
+            typeAnnotationIsConstAssertion,
+          )
+        ) {
           if (isGenericCallWithInferredTypeArguments(node.expression)) {
             context.report({
               node,
