@@ -17,6 +17,7 @@ import {
   isRestParameterDeclaration,
   defineRuleListener,
 } from '../util';
+import { nameMatchesType } from '../util/nameMatchesType';
 import { parseFinallyCall } from '../util/promiseUtils';
 
 export type Options = [
@@ -563,9 +564,6 @@ export default createRule<Options, MessageId>({
           });
         }
       } else if (ts.isMethodDeclaration(tsNode)) {
-        if (ts.isComputedPropertyName(tsNode.name)) {
-          return;
-        }
         const obj = tsNode.parent;
 
         // Below condition isn't satisfied unless something goes wrong,
@@ -585,20 +583,14 @@ export default createRule<Options, MessageId>({
         if (objType == null) {
           return;
         }
-        const propertySymbol = tsutils
-          .unionConstituents(objType)
-          .map(t => checker.getPropertyOfType(t, tsNode.name.getText()))
-          .find(p => p);
-        if (propertySymbol == null) {
-          return;
-        }
 
-        const contextualType = checker.getTypeOfSymbolAtLocation(
-          propertySymbol,
-          tsNode.name,
-        );
-
-        if (isVoidReturningFunctionType(checker, tsNode.name, contextualType)) {
+        if (
+          memberExpectsVoidReturn(
+            checker,
+            tsNode.name,
+            tsutils.unionConstituents(objType),
+          )
+        ) {
           const functionNode = node.value as TSESTree.FunctionExpression;
 
           if (functionNode.returnType) {
@@ -696,7 +688,7 @@ export default createRule<Options, MessageId>({
           );
           continue;
         }
-        const memberName = nodeMember.name?.getText();
+        const memberName = nodeMember.name;
         if (memberName == null) {
           // Call/construct signatures don't have names. TS allows call signatures to mismatch,
           // and construct signatures can't be async.
@@ -766,13 +758,10 @@ export default createRule<Options, MessageId>({
             heritageIndexInfos,
             keyType,
           ).map(indexInfo => indexInfo.type);
-          return (
-            heritageValueTypes.some(type =>
-              isVoidReturningFunctionType(checker, nodeMember, type),
-            ) &&
-            !heritageValueTypes.some(type =>
-              isThenableReturningFunctionType(checker, nodeMember, type),
-            )
+          return hasVoidOnlyFunctionType(
+            checker,
+            nodeMember,
+            heritageValueTypes,
           );
         });
 
@@ -787,26 +776,15 @@ export default createRule<Options, MessageId>({
     }
 
     /**
-     * Checks `heritageType` for a member named `memberName` that returns void; reports the
-     * 'voidReturnInheritedMethod' message if found.
-     * @param nodeMember Node member that returns a Promise
-     * @param heritageType Heritage type to check against
-     * @param memberName Name of the member to check for
+     * Checks `heritageType` for a member or applicable index signature matching `memberName`
+     * that expects a void return; reports 'voidReturnInheritedMethod' if found.
      */
     function checkHeritageTypeForMemberReturningVoid(
       nodeMember: ts.Node,
       heritageType: ts.Type,
-      memberName: string,
+      memberName: ts.PropertyName,
     ): void {
-      const heritageMember = getMemberIfExists(heritageType, memberName);
-      if (heritageMember == null) {
-        return;
-      }
-      const memberType = checker.getTypeOfSymbolAtLocation(
-        heritageMember,
-        nodeMember,
-      );
-      if (!isVoidReturningFunctionType(checker, nodeMember, memberType)) {
+      if (!memberExpectsVoidReturn(checker, memberName, [heritageType])) {
         return;
       }
       context.report({
@@ -1152,6 +1130,80 @@ function returnsThenable(checker: ts.TypeChecker, node: ts.Node): boolean {
     .some(t => anySignatureIsThenableType(checker, node, t));
 }
 
+function hasVoidOnlyFunctionType(
+  checker: ts.TypeChecker,
+  node: ts.Node,
+  types: readonly ts.Type[],
+): boolean {
+  return (
+    types.some(type => isVoidReturningFunctionType(checker, node, type)) &&
+    !types.some(type => isThenableReturningFunctionType(checker, node, type))
+  );
+}
+
+/**
+ * @returns Whether `targetTypes` expect `memberName` to be a void-returning
+ * function, checking explicit members before falling back to applicable index
+ * signatures.
+ */
+function memberExpectsVoidReturn(
+  checker: ts.TypeChecker,
+  memberName: ts.PropertyName,
+  targetTypes: readonly ts.Type[],
+): boolean {
+  if (
+    ts.isIdentifier(memberName) ||
+    ts.isStringLiteral(memberName) ||
+    ts.isNumericLiteral(memberName)
+  ) {
+    const escapedName = ts.escapeLeadingUnderscores(memberName.text);
+    const numeric = ts.isNumericLiteral(memberName);
+    const expectedTypes = targetTypes.flatMap(targetType => {
+      const explicitMember = getMemberByEscapedName(targetType, escapedName);
+      if (explicitMember != null) {
+        return [checker.getTypeOfSymbolAtLocation(explicitMember, memberName)];
+      }
+      return filterApplicableIndexInfos(
+        checker.getIndexInfosOfType(targetType),
+        indexKeyType =>
+          isApplicableIndexKeyForStaticName(
+            memberName.text,
+            numeric,
+            indexKeyType,
+          ),
+      ).map(indexInfo => indexInfo.type);
+    });
+    return hasVoidOnlyFunctionType(checker, memberName, expectedTypes);
+  }
+
+  if (ts.isComputedPropertyName(memberName)) {
+    const keyType = checker.getTypeAtLocation(memberName.expression);
+    return tsutils.unionConstituents(keyType).some(keyPart => {
+      const escapedName = getEscapedMemberNameFromType(keyPart);
+      const expectedTypes = targetTypes.flatMap(targetType => {
+        if (escapedName != null) {
+          const explicitMember = getMemberByEscapedName(
+            targetType,
+            escapedName,
+          );
+          if (explicitMember != null) {
+            return [
+              checker.getTypeOfSymbolAtLocation(explicitMember, memberName),
+            ];
+          }
+        }
+        return filterApplicableIndexInfos(
+          checker.getIndexInfosOfType(targetType),
+          indexKeyType => isApplicableIndexKey(checker, keyPart, indexKeyType),
+        ).map(indexInfo => indexInfo.type);
+      });
+      return hasVoidOnlyFunctionType(checker, memberName, expectedTypes);
+    });
+  }
+
+  return false;
+}
+
 /**
  * @returns The index signatures of `indexInfos` that apply to `keyType`. Like in TS, a
  * `string` index signature applies only when no other index signature does.
@@ -1161,8 +1213,17 @@ function getApplicableIndexInfos(
   indexInfos: readonly ts.IndexInfo[],
   keyType: ts.Type,
 ): ts.IndexInfo[] {
+  return filterApplicableIndexInfos(indexInfos, indexKeyType =>
+    isApplicableIndexKey(checker, keyType, indexKeyType),
+  );
+}
+
+function filterApplicableIndexInfos(
+  indexInfos: readonly ts.IndexInfo[],
+  matchesKey: (indexKeyType: ts.Type) => boolean,
+): ts.IndexInfo[] {
   const applicable = indexInfos.filter(indexInfo =>
-    isApplicableIndexKey(checker, keyType, indexInfo.keyType),
+    matchesKey(indexInfo.keyType),
   );
   const specific = applicable.filter(
     indexInfo => !tsutils.isTypeFlagSet(indexInfo.keyType, ts.TypeFlags.String),
@@ -1172,7 +1233,8 @@ function getApplicableIndexInfos(
 
 /**
  * @returns Whether keys of `keyType` are also covered by an index signature keyed by
- * `indexKeyType`. Like in TS, numeric keys are covered by string index signatures.
+ * `indexKeyType`. Like in TS, numeric keys are covered by string index signatures, and
+ * numeric string literal keys are covered by number index signatures.
  */
 function isApplicableIndexKey(
   checker: ts.TypeChecker,
@@ -1182,8 +1244,33 @@ function isApplicableIndexKey(
   return (
     checker.isTypeAssignableTo(keyType, indexKeyType) ||
     (tsutils.isTypeFlagSet(indexKeyType, ts.TypeFlags.String) &&
-      checker.isTypeAssignableTo(keyType, checker.getNumberType()))
+      checker.isTypeAssignableTo(keyType, checker.getNumberType())) ||
+    (tsutils.isTypeFlagSet(indexKeyType, ts.TypeFlags.Number) &&
+      tsutils.isStringLiteralType(keyType) &&
+      tsutils.isNumericPropertyName(keyType.value))
   );
+}
+
+function isApplicableIndexKeyForStaticName(
+  name: string,
+  numeric: boolean,
+  indexKeyType: ts.Type,
+): boolean {
+  return (
+    nameMatchesType(name, numeric, indexKeyType) ||
+    (tsutils.isIntrinsicNumberType(indexKeyType) &&
+      tsutils.isNumericPropertyName(name))
+  );
+}
+
+function getEscapedMemberNameFromType(type: ts.Type): ts.__String | undefined {
+  if (tsutils.isStringLiteralType(type) || tsutils.isNumberLiteralType(type)) {
+    return ts.escapeLeadingUnderscores(String(type.value));
+  }
+  if (tsutils.isUniqueESSymbolType(type)) {
+    return type.escapedName;
+  }
+  return undefined;
 }
 
 function getHeritageTypes(
@@ -1196,17 +1283,14 @@ function getHeritageTypes(
 }
 
 /**
- * @returns The member with the given name in `type`, if it exists.
+ * @returns The member with the given escaped name in `type`, if it exists.
  */
-function getMemberIfExists(
+function getMemberByEscapedName(
   type: ts.Type,
-  memberName: string,
+  escapedName: ts.__String,
 ): ts.Symbol | undefined {
-  const escapedMemberName = ts.escapeLeadingUnderscores(memberName);
-  const symbolMemberMatch = type.getSymbol()?.members?.get(escapedMemberName);
-  return (
-    symbolMemberMatch ?? tsutils.getPropertyOfType(type, escapedMemberName)
-  );
+  const symbolMemberMatch = type.getSymbol()?.members?.get(escapedName);
+  return symbolMemberMatch ?? tsutils.getPropertyOfType(type, escapedName);
 }
 
 function isStaticMember(node: TSESTree.Node): boolean {

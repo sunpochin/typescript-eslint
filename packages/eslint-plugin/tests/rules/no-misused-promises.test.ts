@@ -1064,7 +1064,7 @@ interface MyInterface extends MyCall, MyIndex, MyConstruct, MyMethods {
   [key: string]: () => void;
   [key: number]: () => void;
   doSyncThing(): void;
-  doAsyncThing(): Promise<void>;
+  doAsyncThing(): void;
   syncMethodProperty: () => void;
 }
       `,
@@ -1414,6 +1414,135 @@ class Derived implements Base {
   [key: \`on\${string}Async\`]: () => Promise<void>;
 }
     `,
+    `
+interface Base {
+  [key: string]: () => void;
+  fetch(): Promise<void>;
+}
+class Derived implements Base {
+  [key: string]: () => void;
+  async fetch() {}
+}
+    `,
+    `
+interface Base {
+  [key: string]: () => void;
+  [key: \`fetch\${string}\`]: () => Promise<void>;
+}
+interface Derived extends Base {
+  fetchUser(): Promise<void>;
+}
+    `,
+    `
+interface Base {
+  [key: \`on\${string}\`]: () => void;
+  [key: \`on\${string}Async\`]: () => Promise<void>;
+}
+class Derived implements Base {
+  [key: \`on\${string}\`]: () => void;
+  [key: \`on\${string}Async\`]: () => Promise<void>;
+  async onClickAsync() {}
+}
+    `,
+    `
+interface Base {
+  [key: number]: () => void;
+}
+interface Derived extends Base {
+  fetch(): Promise<void>;
+}
+    `,
+    `
+interface Base {
+  [key: \`\${number}\`]: () => void;
+}
+interface Derived extends Base {
+  0(): Promise<void>;
+}
+    `,
+    `
+class Base {
+  [key: string]: () => void;
+}
+class Derived extends Base {
+  async #priv() {}
+}
+    `,
+    `
+class Base {
+  [key: string]: () => void;
+}
+class Derived extends Base {
+  static async fetch() {}
+}
+    `,
+    `
+declare const sym: unique symbol;
+interface Base {
+  [key: string]: () => void;
+}
+interface Derived extends Base {
+  [sym](): Promise<void>;
+}
+    `,
+    `
+declare const sym: unique symbol;
+interface Base {
+  [key: symbol]: () => void;
+  [sym](): Promise<void>;
+}
+interface Derived extends Base {
+  [sym](): Promise<void>;
+}
+    `,
+    `
+type Handlers =
+  Record<string, () => void> | Record<string, () => Promise<void>>;
+const obj: Handlers = {
+  async fetch() {},
+};
+    `,
+    `
+type Handlers = Record<string, () => void> | { fetch(): Promise<void> };
+const obj: Handlers = {
+  async fetch() {},
+};
+    `,
+    `
+interface Handlers {
+  [key: string]: () => void;
+  fetch(): Promise<void>;
+}
+const obj: Handlers = {
+  async fetch() {},
+};
+    `,
+    `
+interface Handlers {
+  [key: string]: () => void;
+  [key: \`fetch\${string}\`]: () => Promise<void>;
+}
+const obj: Handlers = {
+  async fetchUser() {},
+};
+    `,
+    `
+interface Handlers {
+  [key: \`on\${string}\`]: () => void;
+  fetch(): Promise<void>;
+}
+const obj: Handlers = {
+  async fetch() {},
+};
+    `,
+    {
+      code: `
+const obj: Record<string, () => void> = {
+  async fetch() {},
+};
+      `,
+      options: [{ checksVoidReturn: { properties: false } }],
+    },
   ],
 
   invalid: [
@@ -3105,10 +3234,18 @@ interface MyInterface extends MyCall, MyIndex, MyConstruct, MyMethods {
   [key: string]: () => void;
   [key: number]: () => void;
   doSyncThing(): Promise<void>;
-  doAsyncThing(): Promise<void>;
+  doAsyncThing(): void;
 }
       `,
       errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'MyIndex' },
+          endColumn: 32,
+          endLine: 28,
+          line: 28,
+          messageId: 'voidReturnInheritedMethod',
+        },
         {
           column: 3,
           data: { heritageTypeName: 'MyMethods' },
@@ -3147,11 +3284,19 @@ interface MyInterface extends MyCall, MyIndex, MyConstruct, MyMethods {
   new (arg: string): void;
   [key: string]: () => void;
   [key: number]: () => void;
-  doAsyncThing(): Promise<void>;
+  doAsyncThing(): void;
   syncMethodProperty: () => Promise<void>;
 }
       `,
       errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'MyIndex' },
+          endColumn: 43,
+          endLine: 29,
+          line: 29,
+          messageId: 'voidReturnInheritedMethod',
+        },
         {
           column: 3,
           data: { heritageTypeName: 'MyMethods' },
@@ -4102,6 +4247,375 @@ const f: () => void = g;
           endLine: 3,
           line: 3,
           messageId: 'voidReturnVariable',
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  [key: string]: () => void;
+}
+interface Derived extends Base {
+  asyncMethod(): Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 32,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  [key: string]: () => void;
+}
+interface Derived extends Base {
+  asyncProperty: () => Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 38,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+class Derived implements Record<string, () => void> {
+  [key: string]: () => void;
+  async fetch() {}
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Record<string, () => void>' },
+          endColumn: 19,
+          endLine: 4,
+          line: 4,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+class Base {
+  [key: \`on\${string}\`]: () => void;
+}
+const Derived = class extends Base {
+  async onClick() {}
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 21,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  [key: number]: () => void;
+}
+class Derived implements Base {
+  [key: number]: () => void;
+  async 0() {}
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 15,
+          endLine: 7,
+          line: 7,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  [key: number]: () => void;
+}
+interface Derived extends Base {
+  '0'(): Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 24,
+          endLine: 6,
+          line: 6,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  [key: string]: () => Promise<void> | void;
+  [key: number]: () => void;
+}
+interface Derived extends Base {
+  0(): Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 22,
+          endLine: 7,
+          line: 7,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+declare const sym: unique symbol;
+interface Base {
+  [key: symbol]: () => void;
+}
+interface Derived extends Base {
+  [sym](): Promise<void>;
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 26,
+          endLine: 7,
+          line: 7,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+interface Base {
+  [key: number]: () => void;
+}
+class Derived implements Base {
+  [key: number]: () => void;
+  async ['0']() {}
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 19,
+          endLine: 7,
+          line: 7,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+declare const key: 'fetchUser' | 'saveUser';
+class Base {
+  [key: \`fetch\${string}\`]: () => Promise<void>;
+  [key: string]: () => void;
+}
+class Derived extends Base {
+  async [key]() {}
+}
+      `,
+      errors: [
+        {
+          column: 3,
+          data: { heritageTypeName: 'Base' },
+          endColumn: 19,
+          endLine: 8,
+          line: 8,
+          messageId: 'voidReturnInheritedMethod',
+        },
+      ],
+    },
+    {
+      code: `
+const obj: Record<string, () => void> = {
+  async fetch() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+declare function useHandlers(handlers: { [key: string]: () => void }): void;
+useHandlers({
+  fetch(): Promise<void> {
+    return Promise.resolve();
+  },
+});
+      `,
+      errors: [
+        {
+          column: 12,
+          endColumn: 25,
+          endLine: 4,
+          line: 4,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+const obj: { [key: \`on\${string}\`]: () => void } = {
+  async onClick() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 16,
+          endLine: 3,
+          line: 3,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+const obj: Record<number, () => void> = {
+  async 0() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 10,
+          endLine: 3,
+          line: 3,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+const obj: Record<number, () => void> = {
+  async '0'() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+declare const sym: unique symbol;
+const obj: { [key: symbol]: () => void } = {
+  async [sym]() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 14,
+          endLine: 4,
+          line: 4,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+declare const key: string;
+const obj: Record<string, () => void> = {
+  async [key]() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 14,
+          endLine: 4,
+          line: 4,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+const obj: { 0(): void } = {
+  async [0]() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 12,
+          endLine: 3,
+          line: 3,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+const obj: { 'foo-bar'(): void } = {
+  async 'foo-bar'() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 18,
+          endLine: 3,
+          line: 3,
+          messageId: 'voidReturnProperty',
+        },
+      ],
+    },
+    {
+      code: `
+const obj: Record<string, () => void> | undefined = {
+  async fetch() {},
+};
+      `,
+      errors: [
+        {
+          column: 3,
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'voidReturnProperty',
         },
       ],
     },
