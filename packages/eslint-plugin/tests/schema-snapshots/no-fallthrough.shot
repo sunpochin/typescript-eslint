@@ -1,0 +1,31 @@
+
+# SCHEMA:
+
+[
+  {
+    "additionalProperties": false,
+    "properties": {
+      "allowEmptyCase": {
+        "type": "boolean"
+      },
+      "commentPattern": {
+        "type": "string"
+      },
+      "reportUnusedFallthroughComment": {
+        "type": "boolean"
+      }
+    },
+    "type": "object"
+  }
+]
+
+
+# TYPES:
+
+type Options = [
+  {
+    allowEmptyCase?: boolean;
+    commentPattern?: string;
+    reportUnusedFallthroughComment?: boolean;
+  },
+];

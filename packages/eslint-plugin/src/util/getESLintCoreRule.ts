@@ -11,6 +11,7 @@ export interface RuleMap {
   'no-dupe-args': typeof import('eslint/lib/rules/no-dupe-args');
   'no-dupe-class-members': typeof import('eslint/lib/rules/no-dupe-class-members');
   'no-empty-function': typeof import('eslint/lib/rules/no-empty-function');
+  'no-fallthrough': typeof import('eslint/lib/rules/no-fallthrough');
   'no-implicit-globals': typeof import('eslint/lib/rules/no-implicit-globals');
   'no-invalid-this': typeof import('eslint/lib/rules/no-invalid-this');
   'no-loop-func': typeof import('eslint/lib/rules/no-loop-func');

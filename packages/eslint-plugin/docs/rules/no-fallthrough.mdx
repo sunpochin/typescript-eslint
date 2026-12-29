@@ -1,0 +1,107 @@
+---
+description: 'Disallow fallthrough of `case` statements.'
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+> 🛑 This file is source code, not the primary documentation location! 🛑
+>
+> See **https://typescript-eslint.io/rules/no-fallthrough/** for documentation.
+
+This rule extends the base [`no-fallthrough`](https://eslint.org/docs/latest/rules/no-fallthrough) rule to recognize TypeScript control-flow termination that ESLint's syntactic analysis cannot detect:
+
+- Exhaustive nested `switch` statements (including `typeof` switches) where every branch terminates.
+- Calls to explicitly typed `never`-returning functions and methods (such as `process.exit()`).
+- Assertion function calls (`asserts condition`) invoked with a statically `false` argument.
+
+Matching TypeScript's [`noFallthroughCasesInSwitch`](https://www.typescriptlang.org/tsconfig/#noFallthroughCasesInSwitch) compiler check, calls only terminate control flow when they appear as standalone expression statements and their callee has an explicit type annotation or declaration (not an unannotated arrow function or inferred return type).
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+declare const value: { a: 1; b: 1 | 2 | 3 } | { a: 2 };
+
+function handle(input: typeof value): number {
+  switch (input.a) {
+    case 1:
+      switch (input.b) {
+        case 1:
+          return 1;
+        case 2:
+          return 2;
+      }
+    case 2:
+      return 3;
+  }
+  return 0;
+}
+```
+
+```ts
+declare const code: number;
+const fail = (): never => {
+  throw new Error('failed');
+};
+
+switch (code) {
+  case 0:
+    fail();
+  case 1:
+    break;
+}
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+declare const value: { a: 1; b: 1 | 2 } | { a: 2 };
+
+function handle(input: typeof value): number {
+  switch (input.a) {
+    case 1:
+      switch (input.b) {
+        case 1:
+          return 1;
+        case 2:
+          return 2;
+      }
+    case 2:
+      return 3;
+  }
+}
+```
+
+```ts
+declare const code: number;
+declare function fail(): never;
+
+switch (code) {
+  case 0:
+    fail();
+  case 1:
+    break;
+}
+```
+
+```ts
+declare const code: number;
+declare function assert(condition: unknown): asserts condition;
+
+switch (code) {
+  case 0:
+    assert(false);
+  case 1:
+    break;
+}
+```
+
+</TabItem>
+</Tabs>
+
+## When Not To Use It
+
+If you prefer enforcing syntactic `break`/`return`/`throw` statements in every `case` regardless of static types (for example, in codebases where runtime values may not always match their TypeScript types), use the core [`no-fallthrough`](https://eslint.org/docs/latest/rules/no-fallthrough) rule instead.
+If you do not need fallthrough comments or ESLint's `allowEmptyCase` / `reportUnusedFallthroughComment` options, TypeScript's [`noFallthroughCasesInSwitch`](https://www.typescriptlang.org/tsconfig/#noFallthroughCasesInSwitch) compiler option provides equivalent type-aware checking.

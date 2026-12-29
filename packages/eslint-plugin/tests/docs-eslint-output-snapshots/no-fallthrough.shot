@@ -1,0 +1,78 @@
+Incorrect
+
+declare const value: { a: 1; b: 1 | 2 | 3 } | { a: 2 };
+
+function handle(input: typeof value): number {
+  switch (input.a) {
+    case 1:
+      switch (input.b) {
+        case 1:
+          return 1;
+        case 2:
+          return 2;
+      }
+    case 2:
+    ~~~~~~~ Expected a 'break' statement before 'case'.
+      return 3;
+~~~~~~~~~~~~~~~
+  }
+  return 0;
+}
+
+Incorrect
+
+declare const code: number;
+const fail = (): never => {
+  throw new Error('failed');
+};
+
+switch (code) {
+  case 0:
+    fail();
+  case 1:
+  ~~~~~~~ Expected a 'break' statement before 'case'.
+    break;
+~~~~~~~~~~
+}
+
+Correct
+
+declare const value: { a: 1; b: 1 | 2 } | { a: 2 };
+
+function handle(input: typeof value): number {
+  switch (input.a) {
+    case 1:
+      switch (input.b) {
+        case 1:
+          return 1;
+        case 2:
+          return 2;
+      }
+    case 2:
+      return 3;
+  }
+}
+
+Correct
+
+declare const code: number;
+declare function fail(): never;
+
+switch (code) {
+  case 0:
+    fail();
+  case 1:
+    break;
+}
+
+Correct
+
+declare const code: number;
+declare function assert(condition: unknown): asserts condition;
+
+switch (code) {
+  case 0:
+    assert(false);
+  case 1:
+    break;
+}

@@ -52,6 +52,7 @@ const rules = lazyRules({
   'no-explicit-any': () => require('./no-explicit-any'),
   'no-extra-non-null-assertion': () => require('./no-extra-non-null-assertion'),
   'no-extraneous-class': () => require('./no-extraneous-class'),
+  'no-fallthrough': () => require('./no-fallthrough'),
   'no-floating-promises': () => require('./no-floating-promises'),
   'no-for-in-array': () => require('./no-for-in-array'),
   'no-generated-empty-object-type': () =>
