@@ -1,0 +1,66 @@
+---
+description: 'Disallow passing arguments that are equal to their parameter default values.'
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+> 🛑 This file is source code, not the primary documentation location! 🛑
+>
+> See **https://typescript-eslint.io/rules/no-redundant-default-arguments/** for documentation.
+
+When a function parameter or destructured property defines a constant default value, passing that exact same value at a call site has no effect compared to omitting it.
+Omitting redundant default arguments keeps call sites concise and ensures they stay in sync if the default value changes later.
+
+This rule checks function calls, constructor calls, and JSX elements across files using type information.
+It reports trailing positional arguments, object literal properties, and JSX props whose constant value matches the target parameter's default value when omitting them preserves the signature's type requirements.
+
+## Examples
+
+<Tabs>
+<TabItem value="❌ Incorrect">
+
+```ts
+function fetchItems(limit = 20, offset = 0) {
+  return { limit, offset };
+}
+
+fetchItems(20, 0);
+fetchItems(50, 0);
+
+function formatDate({ locale = 'en-US', includeTime = false } = {}) {
+  return { includeTime, locale };
+}
+
+formatDate({ locale: 'en-US', includeTime: true });
+formatDate({});
+```
+
+</TabItem>
+<TabItem value="✅ Correct">
+
+```ts
+function fetchItems(limit = 20, offset = 0) {
+  return { limit, offset };
+}
+
+fetchItems();
+fetchItems(50);
+fetchItems(20, 10);
+
+function formatDate({ locale = 'en-US', includeTime = false } = {}) {
+  return { includeTime, locale };
+}
+
+formatDate({ includeTime: true });
+formatDate();
+```
+
+</TabItem>
+</Tabs>
+
+## When Not To Use It
+
+If your codebase relies on passing default values explicitly at call sites for clarity or to pin a specific value independently of future default changes, you may want to disable this rule.
+
+In rare cases where a function inspects [`arguments.length`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/arguments/length) or checks key presence on `arguments[0]`, omitting an argument can change runtime behavior.

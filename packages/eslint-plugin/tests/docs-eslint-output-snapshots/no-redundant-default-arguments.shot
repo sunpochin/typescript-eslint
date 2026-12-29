@@ -1,0 +1,37 @@
+Incorrect
+
+function fetchItems(limit = 20, offset = 0) {
+  return { limit, offset };
+}
+
+fetchItems(20, 0);
+           ~~ Argument for `limit` is equal to its default value `20` and can be omitted.
+               ~ Argument for `offset` is equal to its default value `0` and can be omitted.
+fetchItems(50, 0);
+               ~ Argument for `offset` is equal to its default value `0` and can be omitted.
+
+function formatDate({ locale = 'en-US', includeTime = false } = {}) {
+  return { includeTime, locale };
+}
+
+formatDate({ locale: 'en-US', includeTime: true });
+             ~~~~~~~~~~~~~~~ Property `locale` is equal to its default value `"en-US"` and can be omitted.
+formatDate({});
+           ~~ Argument is equal to its default value `{}` and can be omitted.
+
+Correct
+
+function fetchItems(limit = 20, offset = 0) {
+  return { limit, offset };
+}
+
+fetchItems();
+fetchItems(50);
+fetchItems(20, 10);
+
+function formatDate({ locale = 'en-US', includeTime = false } = {}) {
+  return { includeTime, locale };
+}
+
+formatDate({ includeTime: true });
+formatDate();
