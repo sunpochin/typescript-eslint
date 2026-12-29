@@ -15,6 +15,7 @@ import * as parser from '@typescript-eslint/parser';
 import { deepMerge } from '@typescript-eslint/utils/eslint-utils';
 import { Linter } from '@typescript-eslint/utils/ts-eslint';
 import assert from 'node:assert';
+import fs from 'node:fs';
 import path from 'node:path';
 import util from 'node:util';
 // we intentionally import from eslint here because we need to use the same class
@@ -61,6 +62,53 @@ import {
 const ajv = ajvBuilder({ strictDefaults: true });
 
 const validRuleSchemaCache = new WeakSet();
+
+interface DirtySimulatedFile {
+  parser: {
+    parseForESLint(text: string, options?: unknown): unknown;
+  };
+  parserOptions: ParserOptions;
+}
+
+// Tracks simulated files written into a shared TypeScript program or project
+// service so switching filenames cannot leak script-scope declarations.
+const dirtySimulatedFiles = new Map<string, DirtySimulatedFile>();
+
+function isTypeAwareParserOptions(
+  parserOptions: ParserOptions | undefined,
+): parserOptions is ParserOptions {
+  if (parserOptions == null) {
+    return false;
+  }
+
+  return Boolean(
+    parserOptions.projectService ||
+    (parserOptions.programs == null && parserOptions.project),
+  );
+}
+
+function resetOtherSimulatedFiles(currentFilePath: string): void {
+  for (const [dirtyFilePath, dirtyFile] of dirtySimulatedFiles) {
+    if (dirtyFilePath === currentFilePath) {
+      continue;
+    }
+
+    dirtySimulatedFiles.delete(dirtyFilePath);
+
+    let originalContent = '';
+    try {
+      originalContent = fs.readFileSync(dirtyFilePath, 'utf8');
+    } catch {
+      // Virtual files (e.g. allowDefaultProject) may not exist on disk.
+    }
+
+    try {
+      dirtyFile.parser.parseForESLint(originalContent, dirtyFile.parserOptions);
+    } catch {
+      // Ignore reset errors if the previous test's file could not be parsed cleanly.
+    }
+  }
+}
 
 const RULE_TESTER_PLUGIN = '@rule-tester';
 const RULE_TESTER_PLUGIN_PREFIX = `${RULE_TESTER_PLUGIN}/`;
@@ -198,6 +246,7 @@ export class RuleTester extends TestFramework {
       } catch {
         // ignored on purpose
       }
+      dirtySimulatedFiles.clear();
     });
   }
 
@@ -747,7 +796,8 @@ export class RuleTester extends TestFramework {
 
     config.languageOptions ??= {};
     config.languageOptions.parser ??= defaultParser;
-    config.languageOptions.parser = wrapParser(config.languageOptions.parser);
+    const rawParser = config.languageOptions.parser;
+    config.languageOptions.parser = wrapParser(rawParser);
     const parserOptions = config.languageOptions.parserOptions;
     if (parserOptions?.tsconfigRootDir != null) {
       parserOptions.tsconfigRootDir = path.resolve(
@@ -810,6 +860,29 @@ export class RuleTester extends TestFramework {
     const outputs: string[] = [];
     const configWithoutCustomKeys = omitCustomConfigProperties(config);
     const linter = this.#getLinterForFilename(filename);
+
+    const testParserOptions =
+      configWithoutCustomKeys.languageOptions?.parserOptions;
+    if (
+      filename != null &&
+      'parseForESLint' in rawParser &&
+      isTypeAwareParserOptions(testParserOptions)
+    ) {
+      const resolvedSimulatedFilePath = path.resolve(
+        testParserOptions.tsconfigRootDir ?? process.cwd(),
+        filename,
+      );
+      resetOtherSimulatedFiles(resolvedSimulatedFilePath);
+      dirtySimulatedFiles.set(resolvedSimulatedFilePath, {
+        parser: rawParser,
+        parserOptions: {
+          ecmaVersion: 'latest',
+          sourceType: 'module',
+          ...testParserOptions,
+          filePath: resolvedSimulatedFilePath,
+        },
+      });
+    }
 
     do {
       passNumber++;
