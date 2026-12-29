@@ -168,7 +168,8 @@ function getUnsubstitutedMessagePlaceholders(
 }
 
 export class RuleTester extends TestFramework {
-  readonly #lintersByBasePath: Map<string | undefined, Linter>;
+  #currentRuleCwd: string | undefined;
+  readonly #lintersByBasePath = new Map<string, Linter>();
   readonly #rules: Record<string, AnyRuleCreateFunction | AnyRuleModule> = {};
   readonly #ruleSources = new Map<string, AnyRuleModule>();
   readonly #testerConfig: TesterConfigWithDefaults;
@@ -187,8 +188,6 @@ export class RuleTester extends TestFramework {
       rules: { [`${RULE_TESTER_PLUGIN_PREFIX}validate-ast`]: 'error' },
     });
 
-    this.#lintersByBasePath = new Map();
-
     // make sure that the parser doesn't hold onto file handles between tests
     // on linux (i.e. our CI env), there can be very a limited number of watch handles available
     const constructor = this.constructor as typeof RuleTester;
@@ -201,23 +200,20 @@ export class RuleTester extends TestFramework {
     });
   }
 
-  #getLinterForFilename(filename: string | undefined): Linter {
-    let basePath: string | undefined =
-      this.#testerConfig.languageOptions.parserOptions?.tsconfigRootDir;
-    // For an absolute path (`/foo.ts`), or a path that steps
-    // up (`../foo.ts`), resolve the path relative to the base
-    // path (using the current working directory if the parser
-    // options did not specify a base path) and use the file's
-    // root as the base path so that the file is under the base
-    // path. For any other path, which would just be a plain
-    // file name (`foo.ts`), don't change the base path.
-    if (
-      filename != null &&
-      (path.isAbsolute(filename) || path.normalize(filename).startsWith('..'))
-    ) {
-      basePath = path.parse(
-        path.resolve(basePath ?? process.cwd(), filename),
-      ).root;
+  #getLinterForFilename(filename: string | undefined, cwd: string): Linter {
+    let basePath = cwd;
+    // FlatConfigArray ignores files outside its basePath, so use the resolved
+    // file's root as the linter's basePath when filename escapes cwd.
+    if (filename != null) {
+      const resolvedFilename = path.resolve(cwd, filename);
+      const relativeFilename = path.relative(cwd, resolvedFilename);
+      if (
+        relativeFilename === '..' ||
+        relativeFilename.startsWith(`..${path.sep}`) ||
+        path.isAbsolute(relativeFilename)
+      ) {
+        basePath = path.parse(resolvedFilename).root;
+      }
     }
 
     let linterForBasePath = this.#lintersByBasePath.get(basePath);
@@ -230,6 +226,22 @@ export class RuleTester extends TestFramework {
       this.#lintersByBasePath.set(basePath, linterForBasePath);
     }
     return linterForBasePath;
+  }
+
+  #verify(
+    code: string,
+    config: Linter.ConfigType,
+    filename: string | undefined,
+    cwd: string,
+  ): Linter.LintMessage[] {
+    const linter = this.#getLinterForFilename(filename, cwd);
+    const previousCwd = this.#currentRuleCwd;
+    this.#currentRuleCwd = cwd;
+    try {
+      return linter.verify(code, config, filename);
+    } finally {
+      this.#currentRuleCwd = previousCwd;
+    }
   }
 
   /**
@@ -438,14 +450,35 @@ export class RuleTester extends TestFramework {
     this.#rules[name] = {
       ...rule,
       name,
-      // Create a wrapper rule that freezes the `context` properties.
-      create(context): RuleListener {
+      // Create a wrapper rule that freezes the `context` properties and restores
+      // the expected `cwd` when the linter had to use a filesystem root base path.
+      create: (context): RuleListener => {
         freezeDeeply(context.options);
         freezeDeeply(context.settings);
         // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8
         freezeDeeply(context.parserOptions);
 
-        return (typeof rule === 'function' ? rule : rule.create)(context);
+        const expectedCwd = this.#currentRuleCwd;
+        const ruleContext =
+          expectedCwd != null && context.cwd !== expectedCwd
+            ? new Proxy(context, {
+                get(target, property, receiver): unknown {
+                  if (property === 'cwd') {
+                    return expectedCwd;
+                  }
+                  if (
+                    property === 'getCwd' &&
+                    // eslint-disable-next-line @typescript-eslint/no-deprecated -- For compatibility with ESLint 8 and 9
+                    typeof target.getCwd === 'function'
+                  ) {
+                    return () => expectedCwd;
+                  }
+                  return Reflect.get(target, property, receiver);
+                },
+              })
+            : context;
+
+        return (typeof rule === 'function' ? rule : rule.create)(ruleContext);
       },
     };
   }
@@ -809,7 +842,7 @@ export class RuleTester extends TestFramework {
     let passNumber = 0;
     const outputs: string[] = [];
     const configWithoutCustomKeys = omitCustomConfigProperties(config);
-    const linter = this.#getLinterForFilename(filename);
+    const cwd = parserOptions?.tsconfigRootDir ?? process.cwd();
 
     do {
       passNumber++;
@@ -844,7 +877,7 @@ export class RuleTester extends TestFramework {
             ...configWithoutCustomKeys.linterOptions,
           },
         });
-        messages = linter.verify(code, actualConfig, filename);
+        messages = this.#verify(code, actualConfig, filename, cwd);
       } finally {
         SourceCodePrototype.applyInlineConfig = applyInlineConfig;
         SourceCodePrototype.applyLanguageOptions = applyLanguageOptions;
@@ -871,9 +904,12 @@ export class RuleTester extends TestFramework {
       outputs.push(code);
 
       // Verify if autofix makes a syntax error or not.
-      const errorMessageInFix = linter
-        .verify(fixedResult.output, configWithoutCustomKeys, filename)
-        .find(m => m.fatal);
+      const errorMessageInFix = this.#verify(
+        fixedResult.output,
+        configWithoutCustomKeys,
+        filename,
+        cwd,
+      ).find(m => m.fatal);
 
       assert(
         !errorMessageInFix,
@@ -1358,15 +1394,13 @@ export class RuleTester extends TestFramework {
                       ]).output;
 
                     // Verify if suggestion fix makes a syntax error or not.
-                    const errorMessageInSuggestion = this.#getLinterForFilename(
-                      item.filename,
-                    )
-                      .verify(
-                        codeWithAppliedSuggestion,
-                        omitCustomConfigProperties(result.config),
-                        result.filename,
-                      )
-                      .find(m => m.fatal);
+                    const errorMessageInSuggestion = this.#verify(
+                      codeWithAppliedSuggestion,
+                      omitCustomConfigProperties(result.config),
+                      result.filename,
+                      result.config.languageOptions?.parserOptions
+                        ?.tsconfigRootDir ?? process.cwd(),
+                    ).find(m => m.fatal);
 
                     assert(
                       !errorMessageInSuggestion,
