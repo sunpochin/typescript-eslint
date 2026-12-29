@@ -75,16 +75,99 @@ foo(1 as any, new Set<any>(), [] as any[]);
 declare function foo(...params: [number, string, any]): void;
 foo(1, 'a', 1 as any);
     `,
-    // Unfortunately - we cannot handle this case because TS infers `params` to be a tuple type
-    // that tuple type is the same as the type of
-    `
-declare function foo<E extends string[]>(...params: E): void;
-
-foo('a', 'b', 1 as any);
-    `,
     `
 declare function toHaveBeenCalledWith<E extends any[]>(...params: E): void;
 toHaveBeenCalledWith(1 as any);
+    `,
+    `
+declare const test: <T extends number>(t: T) => void;
+test<any>(1 as any);
+    `,
+    `
+declare function foo<T extends number>(t: Set<T>): void;
+foo<any>(new Set<any>());
+    `,
+    `
+declare function foo<T>(t: T): void;
+foo(1 as any);
+    `,
+    `
+declare function foo<T extends unknown>(t: T): void;
+foo(1 as any);
+    `,
+    `
+declare function foo<T extends any>(t: T): void;
+foo(1 as any);
+    `,
+    `
+declare function foo<T>(t: Set<T>): void;
+foo(new Set<any>());
+    `,
+    `
+declare function foo<T extends unknown>(t: Set<T>): void;
+foo(new Set<any>());
+    `,
+    `
+declare function foo<T>(t: T | string): void;
+foo(1 as any);
+    `,
+    `
+declare function foo<T, U>(t: T & U): void;
+foo(1 as any);
+    `,
+    `
+declare function foo<T, K extends keyof T>(obj: T, key: K, val: T[K]): void;
+declare const obj: any;
+foo(obj, 'a', 1 as any);
+    `,
+    `
+class Foo<T extends number> {
+  bar(x: T) {}
+}
+declare const f: Foo<any>;
+f.bar(1 as any);
+    `,
+    `
+class Foo<T extends number> {
+  constructor(x: T) {}
+}
+new Foo<any>(1 as any);
+    `,
+    `
+declare function foo<T extends Map<string, string>>(arg: T): void;
+foo(new Map());
+    `,
+    `
+declare function foo<E extends [number, any]>(...params: E): void;
+foo(1, 2 as any);
+    `,
+    `
+declare function foo<E extends unknown[]>(...params: E): void;
+foo(1 as any);
+    `,
+    `
+type Rec<T> = [T, Rec<T>[]];
+declare function foo<T extends number>(t: Rec<T>): void;
+declare const r: Rec<number>;
+foo(r);
+    `,
+    `
+declare function foo<T extends number, U extends number>(
+  t: [Set<T>, Set<U>],
+): void;
+declare const s: Set<number>;
+foo([s, s]);
+    `,
+    `
+declare function foo<T extends number>(t: Set<T>): void;
+foo(new Map<any, any>());
+    `,
+    `
+interface Fn<T> {
+  <U extends T>(x: U): void;
+}
+declare const fn: Fn<number> & Fn<string>;
+fn(1 as any);
     `,
     // https://github.com/typescript-eslint/typescript-eslint/issues/2109
     `
@@ -556,6 +639,339 @@ foo(...args);
           endLine: 4,
           line: 4,
           messageId: 'unsafeTupleSpread',
+        },
+      ],
+    },
+    {
+      code: `
+declare const test: <T extends number>(t: T) => void;
+test(1 as any);
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { receiver: '`number`', sender: '`any`' },
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+declare const test: <T extends number>(t: T) => void;
+test<number>(1 as any);
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { receiver: '`number`', sender: '`any`' },
+          endColumn: 22,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo<E extends string[]>(...params: E): void;
+foo('a', 'b', 1 as any);
+      `,
+      errors: [
+        {
+          column: 15,
+          data: { receiver: '`string`', sender: '`any`' },
+          endColumn: 23,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo<E extends [number, string]>(...params: E): void;
+foo(1, 'a' as any);
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { receiver: '`string`', sender: '`any`' },
+          endColumn: 18,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo<T extends number>(...params: T[]): void;
+foo(1, 2 as any);
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { receiver: '`number`', sender: '`any`' },
+          endColumn: 16,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo<T extends number>(t: Set<T>): void;
+foo(new Set<any>());
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { receiver: '`Set<T>`', sender: '`Set<any>`' },
+          endColumn: 19,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo<T extends Set<number>>(t: T): void;
+foo(new Set<any>());
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { receiver: '`Set<number>`', sender: '`Set<any>`' },
+          endColumn: 19,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+class Foo<T extends number> {
+  constructor(x: T) {}
+}
+new Foo(1 as any);
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { receiver: '`number`', sender: '`any`' },
+          endColumn: 17,
+          endLine: 5,
+          line: 5,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+class Foo<T extends number> {
+  baz<U extends string>(x: T, y: U) {}
+}
+declare const f: Foo<any>;
+f.baz(1 as any, 'a' as any);
+      `,
+      errors: [
+        {
+          column: 17,
+          data: { receiver: '`string`', sender: '`any`' },
+          endColumn: 27,
+          endLine: 6,
+          line: 6,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo<T extends number>(t: T | string): void;
+foo(1 as any);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { receiver: '`string | number`', sender: '`any`' },
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo<T>(t: T & { b: string }): void;
+foo(1 as any);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { receiver: '`{ b: string; }`', sender: '`any`' },
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+function outer<U>(x: any) {
+  function inner<T extends number>(a: U | T) {}
+  inner(x);
+}
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { receiver: '`T | U`', sender: '`any`' },
+          endColumn: 10,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+function outer<U>(x: any) {
+  function inner<T>(a: T & U) {}
+  inner(x);
+}
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { receiver: '`T & U`', sender: '`any`' },
+          endColumn: 10,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+declare const foo: (<T extends number>(t: T) => void) | undefined;
+foo?.(1 as any);
+      `,
+      errors: [
+        {
+          column: 7,
+          data: { receiver: '`number`', sender: '`any`' },
+          endColumn: 15,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+function outer<F extends <T extends number>(t: T) => void>(fn: F) {
+  fn(1 as any);
+}
+      `,
+      errors: [
+        {
+          column: 6,
+          data: { receiver: '`number`', sender: '`any`' },
+          endColumn: 14,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo<T extends number>(t: T): void;
+declare const args: [any];
+foo(...args);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { receiver: '`number`', sender: 'of type `any`' },
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeTupleSpread',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo<E extends string[]>(...params: E): void;
+declare const spread: [string, ...string[]];
+foo(...spread, 1 as any);
+      `,
+      errors: [
+        {
+          column: 16,
+          data: { receiver: '`string`', sender: '`any`' },
+          endColumn: 24,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+function foo<T extends number>(templates: TemplateStringsArray, arg: T) {}
+foo\`\${1 as any}\`;
+      `,
+      errors: [
+        {
+          column: 7,
+          data: { receiver: '`number`', sender: '`any`' },
+          endColumn: 15,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo<T extends string>(x: T): void;
+declare function foo<T extends number>(x: T, y: number): void;
+foo(1 as any, 2);
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { receiver: '`number`', sender: '`any`' },
+          endColumn: 13,
+          endLine: 4,
+          line: 4,
+          messageId: 'unsafeArgument',
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo<U extends number, T extends U>(a: U, b: T): void;
+foo(1, 2 as any);
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { receiver: '`number`', sender: '`any`' },
+          endColumn: 16,
+          endLine: 3,
+          line: 3,
+          messageId: 'unsafeArgument',
         },
       ],
     },

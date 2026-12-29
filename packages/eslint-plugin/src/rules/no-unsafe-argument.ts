@@ -4,17 +4,189 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as tsutils from 'ts-api-utils';
 import * as ts from 'typescript';
 
+import type { UnsafeAssignment } from '../util';
 import type * as NativeNoUnsafeArgument from './native/no-unsafe-argument';
 
 import {
   createRule,
+  defineRuleListener,
   FunctionSignature,
   getParserServices,
   isTypeAnyArrayType,
   isTypeAnyType,
+  isTypeUnknownType,
   isUnsafeAssignment,
-  defineRuleListener,
+  nullThrows,
 } from '../util';
+
+function getGenericSignature(
+  checker: ts.TypeChecker,
+  tsNode: ts.CallExpression | ts.NewExpression | ts.TaggedTemplateExpression,
+  calleeType: ts.Type,
+  resolvedSignature: ts.Signature,
+): ts.Signature | undefined {
+  // Explicit type arguments mean the caller intentionally chose the instantiation
+  // (for example `foo<any>(x)`), so rely on the resolved signature alone.
+  if (tsNode.typeArguments != null) {
+    return undefined;
+  }
+
+  const declaration = resolvedSignature.declaration;
+  if (!declaration) {
+    return undefined;
+  }
+
+  const nonNullableCalleeType = checker.getNonNullableType(
+    checker.getBaseConstraintOfType(calleeType) ?? calleeType,
+  );
+  const signatureKind = ts.isNewExpression(tsNode)
+    ? ts.SignatureKind.Construct
+    : ts.SignatureKind.Call;
+
+  const matchingSignatures = checker
+    .getSignaturesOfType(nonNullableCalleeType, signatureKind)
+    .filter(signature => signature.declaration === declaration);
+
+  if (matchingSignatures.length !== 1) {
+    return undefined;
+  }
+
+  const [genericSignature] = matchingSignatures;
+  return genericSignature.getTypeParameters()?.length
+    ? genericSignature
+    : undefined;
+}
+
+function getEffectiveConstraint(
+  type: ts.Type,
+  signatureTypeParameters: ReadonlySet<ts.TypeParameter>,
+  checker: ts.TypeChecker,
+): ts.Type | undefined {
+  const baseConstraint = checker.getBaseConstraintOfType(type);
+  if (baseConstraint != null) {
+    return baseConstraint;
+  }
+
+  if (tsutils.isTypeParameter(type)) {
+    // Only type parameters owned by this call signature can be inferred to
+    // `unknown`; outer type parameters are fixed by the enclosing scope.
+    return signatureTypeParameters.has(type) ? undefined : type;
+  }
+
+  if (tsutils.isTypeFlagSet(type, ts.TypeFlags.Instantiable)) {
+    return undefined;
+  }
+
+  if (
+    type.isUnion() &&
+    type.types.some(
+      part =>
+        getEffectiveConstraint(part, signatureTypeParameters, checker) == null,
+    )
+  ) {
+    return undefined;
+  }
+
+  if (
+    type.isIntersection() &&
+    type.types.every(
+      part =>
+        getEffectiveConstraint(part, signatureTypeParameters, checker) == null,
+    )
+  ) {
+    return undefined;
+  }
+
+  return type;
+}
+
+function isEmptyMapConstructor(senderNode: TSESTree.Node | null): boolean {
+  return (
+    senderNode?.type === AST_NODE_TYPES.NewExpression &&
+    senderNode.callee.type === AST_NODE_TYPES.Identifier &&
+    senderNode.callee.name === 'Map' &&
+    senderNode.arguments.length === 0 &&
+    senderNode.typeArguments == null
+  );
+}
+
+function isUnsafeConstrainedAssignment(
+  sender: ts.Type,
+  receiver: ts.Type,
+  signatureTypeParameters: ReadonlySet<ts.TypeParameter>,
+  checker: ts.TypeChecker,
+  senderNode: TSESTree.Node | null,
+  visited = new Map<ts.Type, Set<ts.Type>>(),
+): false | UnsafeAssignment {
+  if (isTypeAnyType(sender)) {
+    const effectiveReceiver = getEffectiveConstraint(
+      receiver,
+      signatureTypeParameters,
+      checker,
+    );
+    if (
+      effectiveReceiver == null ||
+      isTypeUnknownType(effectiveReceiver) ||
+      isTypeAnyType(effectiveReceiver)
+    ) {
+      return false;
+    }
+
+    return { receiver: effectiveReceiver, sender };
+  }
+
+  if (!tsutils.isTypeReference(sender)) {
+    return false;
+  }
+
+  const effectiveReceiver = getEffectiveConstraint(
+    receiver,
+    signatureTypeParameters,
+    checker,
+  );
+  if (
+    effectiveReceiver == null ||
+    !tsutils.isTypeReference(effectiveReceiver) ||
+    sender.target !== effectiveReceiver.target ||
+    isEmptyMapConstructor(senderNode)
+  ) {
+    return false;
+  }
+
+  const alreadyVisited = visited.get(sender);
+  if (alreadyVisited) {
+    if (alreadyVisited.has(effectiveReceiver)) {
+      return false;
+    }
+    alreadyVisited.add(effectiveReceiver);
+  } else {
+    visited.set(sender, new Set([effectiveReceiver]));
+  }
+
+  const senderTypeArguments = checker.getTypeArguments(sender);
+  const receiverTypeArguments = checker.getTypeArguments(effectiveReceiver);
+  const typeArgumentCount = Math.min(
+    senderTypeArguments.length,
+    receiverTypeArguments.length,
+  );
+
+  for (let i = 0; i < typeArgumentCount; i += 1) {
+    if (
+      isUnsafeConstrainedAssignment(
+        senderTypeArguments[i],
+        receiverTypeArguments[i],
+        signatureTypeParameters,
+        checker,
+        senderNode,
+        visited,
+      )
+    ) {
+      return { receiver: effectiveReceiver, sender };
+    }
+  }
+
+  return false;
+}
 
 export type MessageIds =
   'unsafeArgument' | 'unsafeArraySpread' | 'unsafeSpread' | 'unsafeTupleSpread';
@@ -85,16 +257,63 @@ export default createRule<[], MessageIds>({
       }
 
       // ignore any-typed calls as these are caught by no-unsafe-call
-      if (isTypeAnyType(services.getTypeAtLocation(callee))) {
+      const calleeType = services.getTypeAtLocation(callee);
+      if (isTypeAnyType(calleeType)) {
         return;
       }
 
       const tsNode = services.esTreeNodeToTSNodeMap.get(node);
-      const signature = FunctionSignature.create(checker, tsNode);
+      const resolvedSignature = nullThrows(
+        checker.getResolvedSignature(tsNode),
+        'Expected the call-like node to resolve to a signature.',
+      );
+      const signature = FunctionSignature.fromSignature(
+        checker,
+        resolvedSignature,
+        tsNode,
+      );
+      const genericSignature = getGenericSignature(
+        checker,
+        tsNode,
+        calleeType,
+        resolvedSignature,
+      );
+      const declaredSignature = genericSignature
+        ? FunctionSignature.fromSignature(checker, genericSignature, tsNode)
+        : null;
+      const signatureTypeParameters = new Set(
+        genericSignature?.getTypeParameters() ?? [],
+      );
+
+      function checkAssignment(
+        argumentType: ts.Type,
+        parameterType: ts.Type,
+        declaredParameterType: ts.Type | null,
+        senderNode: TSESTree.Node | null,
+      ): false | UnsafeAssignment {
+        const result = isUnsafeAssignment(
+          argumentType,
+          parameterType,
+          checker,
+          senderNode,
+        );
+        if (result || declaredParameterType == null) {
+          return result;
+        }
+
+        return isUnsafeConstrainedAssignment(
+          argumentType,
+          declaredParameterType,
+          signatureTypeParameters,
+          checker,
+          senderNode,
+        );
+      }
 
       if (node.type === AST_NODE_TYPES.TaggedTemplateExpression) {
         // Consumes the first parameter (TemplateStringsArray) of the function called with TaggedTemplateExpression.
         signature.getNextParameterType();
+        declaredSignature?.getNextParameterType();
       }
 
       for (const argument of args) {
@@ -125,13 +344,15 @@ export default createRule<[], MessageIds>({
                 checker.getTypeArguments(spreadArgType);
               for (const tupleType of spreadTypeArguments) {
                 const parameterType = signature.getNextParameterType();
+                const declaredParameterType =
+                  declaredSignature?.getNextParameterType() ?? null;
                 if (parameterType == null) {
                   continue;
                 }
-                const result = isUnsafeAssignment(
+                const result = checkAssignment(
                   tupleType,
                   parameterType,
-                  checker,
+                  declaredParameterType,
                   // we can't pass the individual tuple members in here as this will most likely be a spread variable
                   // not a spread array
                   null,
@@ -141,7 +362,7 @@ export default createRule<[], MessageIds>({
                     node: argument,
                     messageId: 'unsafeTupleSpread',
                     data: {
-                      receiver: describeType(parameterType),
+                      receiver: describeType(result.receiver),
                       sender: describeTypeForTuple(tupleType),
                     },
                   });
@@ -153,6 +374,7 @@ export default createRule<[], MessageIds>({
                 // the last element was a rest - so all remaining defined arguments can be considered "consumed"
                 // all remaining arguments should be compared against the rest type (if one exists)
                 signature.consumeRemainingArguments();
+                declaredSignature?.consumeRemainingArguments();
               }
             } else {
               // something that's iterable
@@ -164,15 +386,17 @@ export default createRule<[], MessageIds>({
 
           default: {
             const parameterType = signature.getNextParameterType();
+            const declaredParameterType =
+              declaredSignature?.getNextParameterType() ?? null;
             if (parameterType == null) {
               continue;
             }
 
             const argumentType = services.getTypeAtLocation(argument);
-            const result = isUnsafeAssignment(
+            const result = checkAssignment(
               argumentType,
               parameterType,
-              checker,
+              declaredParameterType,
               argument,
             );
             if (result) {
@@ -180,7 +404,7 @@ export default createRule<[], MessageIds>({
                 node: argument,
                 messageId: 'unsafeArgument',
                 data: {
-                  receiver: describeType(parameterType),
+                  receiver: describeType(result.receiver),
                   sender: describeType(argumentType),
                 },
               });
