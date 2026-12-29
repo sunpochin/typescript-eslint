@@ -20,13 +20,20 @@ import type { MakeRequired } from '../util';
 import {
   collectVariables,
   createRule,
+  defineRuleListener,
   getFullLinesRange,
   getNameLocationInGlobalDirectiveComment,
+  isArrowToken,
+  isClosingBraceToken,
+  isClosingBracketToken,
+  isColonToken,
   isDefinitionFile,
   isFunction,
+  isLoop,
+  isOpeningBraceToken,
+  isSemicolonToken,
   nullThrows,
   NullThrowsReasons,
-  defineRuleListener,
 } from '../util';
 import { isTypeOnlyReference } from '../util/isTypeOnlyReference';
 
@@ -148,6 +155,13 @@ type ModuleDeclarationWithBody = MakeRequired<
   TSESTree.TSModuleDeclaration,
   'body'
 >;
+
+type RemovableBindingNode =
+  | TSESTree.ArrayPattern
+  | TSESTree.AssignmentPattern
+  | TSESTree.Identifier
+  | TSESTree.ObjectPattern
+  | TSESTree.RestElement;
 
 interface Predicate {
   predicate: (token: TSESTree.Token) => boolean;
@@ -346,7 +360,7 @@ export default createRule<Options, MessageIds>({
 
       const fixer = (() => {
         const { messageId, fix, useAutofix } = ((): {
-          fix?: TSESLint.ReportFixFunction;
+          fix?: TSESLint.ReportFixFunction | undefined;
           messageId?: MessageIds;
           useAutofix?: boolean;
         } => {
@@ -362,66 +376,41 @@ export default createRule<Options, MessageIds>({
           }
 
           const { type, def } = defToVariableType(unusedVar.defs[0]);
+          if (type === VariableType.ImportBinding) {
+            return {
+              ...getImportFixer(def),
+              useAutofix: options.enableAutofixRemoval.imports,
+            };
+          }
+
+          const declarationId = unusedVar.identifiers[0];
+          if (hasOtherWriteReferences(unusedVar, declarationId)) {
+            return {};
+          }
+
           switch (type) {
             case VariableType.ArrayDestructure:
-              // TODO(bradzacher) -- this would be really easy to implement and
-              // is side-effect free!
-              return {};
-
             case VariableType.CatchClause:
-              // TODO(bradzacher) -- this would be really easy to implement and
-              // is side-effect free!
-              return {};
+            case VariableType.Parameter:
+            case VariableType.Variable:
+              return {
+                fix: getBindingFixer(declarationId),
+              };
 
             case VariableType.ClassName:
-              // This would be easy to implement -- but classes can have
-              // side-effects in static initializers / static blocks. So it's
-              // dangerous to ever auto-fix remove them.
-              //
-              // Perhaps as an always-suggestion fixer...?
-              return {};
-
             case VariableType.FunctionName:
-              // TODO(bradzacher) -- this would be really easy to implement and
-              // is side-effect free!
-              return {};
-
-            case VariableType.ImportBinding:
+            case VariableType.TSEnumName:
+            case VariableType.TSModuleName:
               return {
-                ...getImportFixer(def),
-                useAutofix: options.enableAutofixRemoval.imports,
+                fix: getDeclarationFixer(def.node),
               };
 
             case VariableType.ImplicitGlobalVariable:
               // We don't report these via this code path, so no fixer is possible
               return {};
 
-            case VariableType.Parameter:
-              // This is easy to implement -- but we cannot implement it cos it
-              // changes the signature of the function which in turn might
-              // introduce type errors in consumers.
-              //
-              // Also parameters can have default values which might have
-              // side-effects.
-              //
-              // Perhaps as an always-suggestion fixer...?
-              return {};
-
             case VariableType.TSEnumMember:
               // We don't report unused enum members so no fixer is ever possible
-              return {};
-
-            case VariableType.TSEnumName:
-              // TODO(bradzacher) -- this would be really easy to implement and
-              // is side-effect free!
-              return {};
-
-            case VariableType.TSModuleName:
-              // This is easy to implement -- but TS namespaces are eagerly
-              // initialized -- meaning that they might have side-effects in
-              // the body. So it's dangerous to ever auto-fix remove them.
-              //
-              // Perhaps as an always-suggestion fixer...?
               return {};
 
             case VariableType.Type:
@@ -434,12 +423,8 @@ export default createRule<Options, MessageIds>({
                 return {};
               }
               return {
-                fix: fixer => removeNodeWithTrailingNewline(fixer, def.node),
+                fix: getDeclarationFixer(def.node),
               };
-
-            case VariableType.Variable:
-              // TODO(bradzacher) -- this would be really easy to implement
-              return {};
           }
         })();
 
@@ -551,6 +536,297 @@ export default createRule<Options, MessageIds>({
       return fixer.removeRange(
         getFullLinesRange(context.sourceCode, node.range) ?? node.range,
       );
+    }
+
+    function hasOtherWriteReferences(
+      unusedVar: ScopeVariable,
+      id: TSESTree.Identifier,
+    ): boolean {
+      return unusedVar.references.some(
+        ref => ref.isWrite() && ref.identifier.range[0] !== id.range[0],
+      );
+    }
+
+    function isStatementListParent(node: TSESTree.Node | undefined): boolean {
+      return (
+        node?.type === AST_NODE_TYPES.Program ||
+        node?.type === AST_NODE_TYPES.BlockStatement ||
+        node?.type === AST_NODE_TYPES.StaticBlock ||
+        node?.type === AST_NODE_TYPES.TSModuleBlock ||
+        node?.type === AST_NODE_TYPES.SwitchCase
+      );
+    }
+
+    function isClosingBraceOfBlock(token: TSESTree.Token): boolean {
+      if (!isClosingBraceToken(token)) {
+        return false;
+      }
+
+      const node = nullThrows(
+        context.sourceCode.getNodeByRangeIndex(token.range[0]),
+        NullThrowsReasons.MissingToken('node', 'closing brace'),
+      );
+
+      switch (node.type) {
+        case AST_NODE_TYPES.BlockStatement:
+          return (
+            node.parent.type !== AST_NODE_TYPES.FunctionExpression &&
+            node.parent.type !== AST_NODE_TYPES.ArrowFunctionExpression
+          );
+
+        case AST_NODE_TYPES.ClassBody:
+          return node.parent.type === AST_NODE_TYPES.ClassDeclaration;
+
+        case AST_NODE_TYPES.SwitchStatement:
+        case AST_NODE_TYPES.TSEnumBody:
+        case AST_NODE_TYPES.TSInterfaceBody:
+        case AST_NODE_TYPES.TSModuleBlock:
+          return true;
+
+        default:
+          return false;
+      }
+    }
+
+    function isDeclarationNotSafeToRemove(
+      nextToken: TSESTree.Token,
+      prevToken: TSESTree.Token | null,
+    ): boolean {
+      // Removing a declaration before a string literal could turn it into a
+      // directive prologue, and removing it after a token without an explicit
+      // terminator could trigger unintended ASI merging.
+      return (
+        nextToken.type === AST_TOKEN_TYPES.String ||
+        (prevToken != null &&
+          !isSemicolonToken(prevToken) &&
+          !isOpeningBraceToken(prevToken) &&
+          !isColonToken(prevToken) &&
+          !isClosingBraceOfBlock(prevToken))
+      );
+    }
+
+    function removePreservingComments(
+      fixer: TSESLint.RuleFixer,
+      nodesOrTokens: [
+        TSESTree.Node | TSESTree.Token,
+        ...(TSESTree.Node | TSESTree.Token)[],
+      ],
+    ): TSESLint.RuleFix[] {
+      const fixes: TSESLint.RuleFix[] = [];
+      let [rangeStart, rangeEnd] = nodesOrTokens[0].range;
+
+      for (let i = 1; i < nodesOrTokens.length; i++) {
+        const prev = nodesOrTokens[i - 1];
+        const curr = nodesOrTokens[i];
+
+        if (context.sourceCode.commentsExistBetween(prev, curr)) {
+          fixes.push(fixer.removeRange([rangeStart, rangeEnd]));
+          rangeStart = curr.range[0];
+        }
+
+        rangeEnd = curr.range[1];
+      }
+
+      fixes.push(fixer.removeRange([rangeStart, rangeEnd]));
+      return fixes;
+    }
+
+    function getDeclarationFixer(
+      node: TSESTree.Node,
+    ): TSESLint.ReportFixFunction | undefined {
+      if (!isStatementListParent(node.parent)) {
+        return undefined;
+      }
+
+      const nextToken = context.sourceCode.getTokenAfter(node);
+      const prevToken = context.sourceCode.getTokenBefore(node);
+      if (nextToken && isDeclarationNotSafeToRemove(nextToken, prevToken)) {
+        return undefined;
+      }
+
+      return fixer => removeNodeWithTrailingNewline(fixer, node);
+    }
+
+    function getParameterNodesToRemove(
+      node: RemovableBindingNode,
+    ): [TSESTree.Node, ...TSESTree.Node[]] {
+      // RestElement's range already covers its leading decorators, whereas
+      // other parameter nodes start after them.
+      if (
+        node.type !== AST_NODE_TYPES.RestElement &&
+        node.decorators.length > 0
+      ) {
+        const [firstDecorator, ...restDecorators] = node.decorators;
+        return [firstDecorator, ...restDecorators, node];
+      }
+
+      return [node];
+    }
+
+    function getBindingFixer(
+      node: RemovableBindingNode,
+    ): TSESLint.ReportFixFunction | undefined {
+      const parent = node.parent;
+
+      switch (parent.type) {
+        case AST_NODE_TYPES.VariableDeclarator: {
+          const declaration = parent.parent;
+          if (declaration.declarations.length === 1) {
+            const declarationParent = declaration.parent;
+            if (
+              isLoop(declarationParent) &&
+              declarationParent.body !== declaration
+            ) {
+              return undefined;
+            }
+
+            if (
+              declarationParent.type === AST_NODE_TYPES.IfStatement ||
+              isLoop(declarationParent) ||
+              (declarationParent.type === AST_NODE_TYPES.WithStatement &&
+                declarationParent.body === declaration)
+            ) {
+              return fixer => fixer.replaceText(declaration, ';');
+            }
+
+            return getDeclarationFixer(declaration);
+          }
+
+          const prevToken = context.sourceCode.getTokenBefore(parent);
+          if (prevToken && isCommaToken.predicate(prevToken)) {
+            if (parent === declaration.declarations.at(-1)) {
+              const lastTokenOfDecl =
+                context.sourceCode.getLastToken(declaration);
+              if (lastTokenOfDecl && !isSemicolonToken(lastTokenOfDecl)) {
+                const nextToken = context.sourceCode.getTokenAfter(declaration);
+                const lastRemainingToken =
+                  context.sourceCode.getTokenBefore(prevToken);
+                if (
+                  nextToken &&
+                  isDeclarationNotSafeToRemove(nextToken, lastRemainingToken)
+                ) {
+                  return undefined;
+                }
+              }
+            }
+
+            return fixer =>
+              removePreservingComments(fixer, [prevToken, parent]);
+          }
+
+          const nextComma = assertToken(
+            isCommaToken,
+            context.sourceCode.getTokenAfter(parent),
+          );
+          return fixer => removePreservingComments(fixer, [parent, nextComma]);
+        }
+
+        case AST_NODE_TYPES.Property: {
+          if (parent.parent.type !== AST_NODE_TYPES.ObjectPattern) {
+            return undefined;
+          }
+
+          const objectPattern = parent.parent;
+          if (objectPattern.properties.length === 1) {
+            return getBindingFixer(objectPattern);
+          }
+
+          if (objectPattern.properties[0] === parent) {
+            const nextComma = assertToken(
+              isCommaToken,
+              context.sourceCode.getTokenAfter(parent),
+            );
+            return fixer =>
+              removePreservingComments(fixer, [parent, nextComma]);
+          }
+
+          const prevComma = assertToken(
+            isCommaToken,
+            context.sourceCode.getTokenBefore(parent),
+          );
+          return fixer => removePreservingComments(fixer, [prevComma, parent]);
+        }
+
+        case AST_NODE_TYPES.ObjectPattern: {
+          if (parent.properties.length === 1) {
+            return getBindingFixer(parent);
+          }
+
+          const prevComma = assertToken(
+            isCommaToken,
+            context.sourceCode.getTokenBefore(node),
+          );
+          return fixer => removePreservingComments(fixer, [prevComma, node]);
+        }
+
+        case AST_NODE_TYPES.ArrayPattern: {
+          if (parent.elements.filter(element => element != null).length === 1) {
+            return getBindingFixer(parent);
+          }
+
+          const tokenBefore = context.sourceCode.getTokenBefore(node);
+          const tokenAfter = context.sourceCode.getTokenAfter(node);
+          if (
+            tokenBefore &&
+            tokenAfter &&
+            isCommaToken.predicate(tokenBefore) &&
+            isClosingBracketToken(tokenAfter)
+          ) {
+            return fixer =>
+              removePreservingComments(fixer, [tokenBefore, node]);
+          }
+
+          return fixer => fixer.removeRange(node.range);
+        }
+
+        case AST_NODE_TYPES.RestElement:
+        case AST_NODE_TYPES.AssignmentPattern:
+          return getBindingFixer(parent);
+
+        case AST_NODE_TYPES.ArrowFunctionExpression:
+        case AST_NODE_TYPES.FunctionDeclaration:
+        case AST_NODE_TYPES.FunctionExpression: {
+          const nodesToRemove = getParameterNodesToRemove(node);
+          const firstNode = nodesToRemove[0];
+
+          if (parent.params.length === 1) {
+            const nextToken = context.sourceCode.getTokenAfter(node);
+            if (
+              parent.type === AST_NODE_TYPES.ArrowFunctionExpression &&
+              nextToken &&
+              isArrowToken(nextToken)
+            ) {
+              return fixer => fixer.replaceText(node, '()');
+            }
+
+            if (nextToken && isCommaToken.predicate(nextToken)) {
+              return fixer =>
+                removePreservingComments(fixer, [...nodesToRemove, nextToken]);
+            }
+
+            return fixer => removePreservingComments(fixer, nodesToRemove);
+          }
+
+          if (parent.params[0] === node) {
+            const nextComma = assertToken(
+              isCommaToken,
+              context.sourceCode.getTokenAfter(node),
+            );
+            return fixer =>
+              removePreservingComments(fixer, [...nodesToRemove, nextComma]);
+          }
+
+          const prevComma = assertToken(
+            isCommaToken,
+            context.sourceCode.getTokenBefore(firstNode),
+          );
+          return fixer =>
+            removePreservingComments(fixer, [prevComma, ...nodesToRemove]);
+        }
+
+        default:
+          return undefined;
+      }
     }
 
     function getImportFixer(def: ImportBindingDefinition): {

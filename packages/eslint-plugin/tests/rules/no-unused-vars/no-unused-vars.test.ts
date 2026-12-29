@@ -1546,6 +1546,18 @@ export namespace Two {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'T' },
+              messageId: 'removeUnusedVar',
+              output: `
+export namespace Two {
+
+  export type Foo<T> = T;
+}
+      `,
+            },
+          ],
         },
       ],
     },
@@ -1983,6 +1995,14 @@ enum FormFieldIds {
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'FormFieldIds' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2052,6 +2072,14 @@ namespace Foo {}
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2069,6 +2097,14 @@ namespace Foo {
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2087,6 +2123,14 @@ namespace Foo {
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2105,6 +2149,14 @@ namespace Foo {
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2125,6 +2177,14 @@ namespace Foo {
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2145,6 +2205,16 @@ export namespace Foo {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+export namespace Foo {
+}
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2390,6 +2460,17 @@ export namespace Foo {
           endLine: 4,
           line: 4,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Bar' },
+              messageId: 'removeUnusedVar',
+              output: `
+// not declared
+export namespace Foo {
+}
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2414,6 +2495,19 @@ export namespace Foo {
           endLine: 5,
           line: 5,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Baz' },
+              messageId: 'removeUnusedVar',
+              output: `
+// not declared
+export namespace Foo {
+  export namespace Bar {
+  }
+}
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2438,6 +2532,21 @@ export namespace Foo {
           endLine: 6,
           line: 6,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Bam' },
+              messageId: 'removeUnusedVar',
+              output: `
+// not declared
+export namespace Foo {
+  export namespace Bar {
+    export namespace Baz {
+    }
+  }
+}
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2462,6 +2571,23 @@ export namespace Foo {
           endLine: 7,
           line: 7,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'x' },
+              messageId: 'removeUnusedVar',
+              output: `
+// not declared
+export namespace Foo {
+  export namespace Bar {
+    export namespace Baz {
+      export namespace Bam {
+      }
+    }
+  }
+}
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2640,6 +2766,14 @@ const foo: number = 1;
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2658,6 +2792,14 @@ enum Foo {
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
@@ -3020,6 +3162,21 @@ export class Foo {
           endLine: 7,
           line: 7,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'command' },
+              messageId: 'removeUnusedVar',
+              output: `
+const command = (): ParameterDecorator => {
+  return () => {};
+};
+
+export class Foo {
+  bar() {}
+}
+      `,
+            },
+          ],
         },
       ],
     },
@@ -3039,6 +3196,19 @@ export class Foo {
           endLine: 5,
           line: 5,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'deco' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare const deco: () => ParameterDecorator;
+
+export class Foo {
+  bar( @deco() param) {}
+}
+      `,
+            },
+          ],
         },
         {
           column: 29,
@@ -3047,6 +3217,19 @@ export class Foo {
           endLine: 5,
           line: 5,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'param' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare const deco: () => ParameterDecorator;
+
+export class Foo {
+  bar(@deco() deco) {}
+}
+      `,
+            },
+          ],
         },
       ],
     },
@@ -3065,6 +3248,17 @@ export namespace Foo {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+export namespace Foo {
+  export {};
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3082,6 +3276,15 @@ export {};
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+export {};
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3101,6 +3304,17 @@ declare module 'foo' {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare module 'foo' {
+  export {};
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3122,6 +3336,19 @@ export namespace Foo {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+export namespace Foo {
+  const bar: 4567;
+
+  export { bar };
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3141,6 +3368,17 @@ export { bar };
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+const bar: 4567;
+
+export { bar };
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3162,6 +3400,19 @@ declare module 'foo' {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare module 'foo' {
+  const bar: 4567;
+
+  export { bar };
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3184,6 +3435,20 @@ export namespace Foo {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+export namespace Foo {
+  const bar: 4567;
+  export const bazz: 4567;
+
+  export { bar };
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3204,6 +3469,18 @@ export { bar };
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+const bar: 4567;
+export const bazz: 4567;
+
+export { bar };
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3226,6 +3503,20 @@ declare module 'foo' {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare module 'foo' {
+  const bar: 4567;
+  export const bazz: 4567;
+
+  export { bar };
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3247,6 +3538,19 @@ export namespace Foo {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+export namespace Foo {
+  const bar: number;
+
+  export default bar;
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3266,6 +3570,17 @@ export default bar;
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+const bar: number;
+
+export default bar;
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3287,6 +3602,19 @@ declare module 'foo' {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare module 'foo' {
+  const bar: number;
+
+  export default bar;
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3309,6 +3637,20 @@ export namespace Foo {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+export namespace Foo {
+  const bar: number;
+  export const bazz: number;
+
+  export default bar;
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3329,6 +3671,18 @@ export default bar;
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+const bar: number;
+export const bazz: number;
+
+export default bar;
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3351,6 +3705,20 @@ declare module 'foo' {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare module 'foo' {
+  const bar: number;
+  export const bazz: number;
+
+  export default bar;
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3372,6 +3740,19 @@ export namespace Foo {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+export namespace Foo {
+  export const bar: number;
+
+  export * from '...';
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3391,6 +3772,17 @@ export * from '...';
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+export const bar: number;
+
+export * from '...';
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3412,6 +3804,19 @@ declare module 'foo' {
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare module 'foo' {
+  export const bar: number;
+
+  export * from '...';
+}
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3566,6 +3971,22 @@ export declare namespace Foo {
           endLine: 5,
           line: 5,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Bam' },
+              messageId: 'removeUnusedVar',
+              output: `
+export declare namespace Foo {
+  namespace Bar {
+    namespace Baz {
+
+      export {};
+    }
+  }
+}
+      `,
+            },
+          ],
         },
       ],
     },
@@ -3591,6 +4012,22 @@ declare module 'foo' {
           endLine: 5,
           line: 5,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Bam' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare module 'foo' {
+  namespace Bar {
+    namespace Baz {
+
+      export {};
+    }
+  }
+}
+      `,
+            },
+          ],
         },
       ],
     },
@@ -3607,6 +4044,15 @@ export {};
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+export {};
+      `,
+            },
+          ],
         },
       ],
     },
@@ -3624,6 +4070,16 @@ export {};
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Bar' },
+              messageId: 'removeUnusedVar',
+              output: `
+
+export {};
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3642,6 +4098,16 @@ export {};
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+
+export {};
+      `,
+            },
+          ],
         },
       ],
       filename: 'foo.d.ts',
@@ -3664,6 +4130,14 @@ using resource = getResource();
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'resource' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
       languageOptions: {
@@ -3690,6 +4164,14 @@ await using resource = getResource();
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'resource' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
       languageOptions: {
@@ -3750,6 +4232,17 @@ export function g(a: string, b: unknown, c: string): b is true {
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function g( b: unknown, c: string): b is true {
+  return true;
+}
+      `,
+            },
+          ],
         },
         {
           column: 30,
@@ -3774,6 +4267,17 @@ export function g(a: string, b: unknown, c: string): b is true {
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'c' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function g(a: string, b: unknown): b is true {
+  return true;
+}
+      `,
+            },
+          ],
         },
       ],
       options: [{ args: 'after-used' }],
@@ -3796,6 +4300,17 @@ export function g(a: string, b: any, c: string): typeof b {
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function g( b: any, c: string): typeof b {
+  return undefined as any;
+}
+      `,
+            },
+          ],
         },
         {
           column: 30,
@@ -3820,6 +4335,17 @@ export function g(a: string, b: any, c: string): typeof b {
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'c' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function g(a: string, b: any): typeof b {
+  return undefined as any;
+}
+      `,
+            },
+          ],
         },
       ],
       options: [{ args: 'after-used' }],
@@ -3840,6 +4366,15 @@ export function g(a: string, b: unknown, c: string): asserts b {}
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function g( b: unknown, c: string): asserts b {}
+      `,
+            },
+          ],
         },
         {
           column: 30,
@@ -3864,6 +4399,15 @@ export function g(a: string, b: unknown, c: string): asserts b {}
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'c' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function g(a: string, b: unknown): asserts b {}
+      `,
+            },
+          ],
         },
       ],
       options: [{ args: 'after-used' }],
@@ -3888,6 +4432,19 @@ export function g(a: string, b: unknown, c: string) {
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function g( b: unknown, c: string) {
+  var b;
+  type b = string;
+  return '' as b;
+}
+      `,
+            },
+          ],
         },
         {
           column: 30,
@@ -3912,6 +4469,19 @@ export function g(a: string, b: unknown, c: string) {
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'c' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function g(a: string, b: unknown) {
+  var b;
+  type b = string;
+  return '' as b;
+}
+      `,
+            },
+          ],
         },
       ],
       options: [{ args: 'after-used' }],
@@ -4003,6 +4573,1055 @@ export type Foo<T> = string;
           line: 2,
           messageId: 'unusedVar',
           suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+declare function foo(): void;
+      `,
+      errors: [
+        {
+          column: 18,
+          data: { action: 'defined', additional: '', varName: 'foo' },
+          endColumn: 21,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const Deco: ClassDecorator;
+@Deco
+class Foo {}
+      `,
+      errors: [
+        {
+          column: 7,
+          data: { action: 'defined', additional: '', varName: 'Foo' },
+          endColumn: 10,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare const Deco: ClassDecorator;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+let foo!: number;
+      `,
+      errors: [
+        {
+          column: 5,
+          data: { action: 'defined', additional: '', varName: 'foo' },
+          endColumn: 8,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+export class C {
+  static {
+    const unused = 1;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 17,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'unused' },
+              messageId: 'removeUnusedVar',
+              output: `
+export class C {
+  static {
+  }
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+export function f(x: number) {
+  switch (x) {
+    case 1:
+      const unused = 1;
+      break;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 13,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 19,
+          endLine: 5,
+          line: 5,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'unused' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function f(x: number) {
+  switch (x) {
+    case 1:
+      break;
+  }
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+if (Math.random()) var unused = 1;
+      `,
+      errors: [
+        {
+          column: 24,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 30,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'unused' },
+              messageId: 'removeUnusedVar',
+              output: `
+if (Math.random()) ;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+while (Math.random()) var unused = 1;
+      `,
+      errors: [
+        {
+          column: 27,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 33,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'unused' },
+              messageId: 'removeUnusedVar',
+              output: `
+while (Math.random()) ;
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+label: var unused = 1;
+      `,
+      errors: [
+        {
+          column: 12,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 18,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+if (Math.random()) function unused() {}
+      `,
+      errors: [
+        {
+          column: 29,
+          data: { action: 'defined', additional: '', varName: 'unused' },
+          endColumn: 35,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+      languageOptions: { parserOptions: { sourceType: 'script' } },
+    },
+    {
+      code: noFormat`
+const unused = 1;
+'use strict';
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 13,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+foo()
+const unused = 1;
+[1].forEach(console.log);
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+const used = {}
+const unused = 1;
+console.log(used);
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+class Used {}
+const unused = 1;
+console.log(Used);
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 13,
+          endLine: 3,
+          line: 3,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'unused' },
+              messageId: 'removeUnusedVar',
+              output: `
+class Used {}
+console.log(Used);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+enum Used {
+  A,
+}
+const unused = 1;
+console.log(Used);
+      `,
+      errors: [
+        {
+          column: 7,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 13,
+          endLine: 5,
+          line: 5,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'unused' },
+              messageId: 'removeUnusedVar',
+              output: `
+enum Used {
+  A,
+}
+console.log(Used);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+const used = 1, unused = 2
+console.log(used);
+      `,
+      errors: [
+        {
+          column: 17,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 23,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+const used = 1, unused = 2;
+[1].forEach(console.log);
+console.log(used);
+      `,
+      errors: [
+        {
+          column: 17,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 23,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'unused' },
+              messageId: 'removeUnusedVar',
+              output: `
+const used = 1;
+[1].forEach(console.log);
+console.log(used);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+const { ...rest } = { a: 1 };
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { action: 'assigned a value', additional: '', varName: 'rest' },
+          endColumn: 16,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'rest' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+const { a, ...rest } = { a: 1, b: 2 };
+console.log(a);
+      `,
+      errors: [
+        {
+          column: 15,
+          data: { action: 'assigned a value', additional: '', varName: 'rest' },
+          endColumn: 19,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'rest' },
+              messageId: 'removeUnusedVar',
+              output: `
+const { a } = { a: 1, b: 2 };
+console.log(a);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+const { a, b }: { a: number; b: string } = { a: 1, b: 'x' };
+console.log(b);
+      `,
+      errors: [
+        {
+          column: 9,
+          data: { action: 'assigned a value', additional: '', varName: 'a' },
+          endColumn: 10,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+const {  b }: { a: number; b: string } = { a: 1, b: 'x' };
+console.log(b);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+const [a, b]: [number, string] = [1, 'x'];
+console.log(a);
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { action: 'assigned a value', additional: '', varName: 'b' },
+          endColumn: 12,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'b' },
+              messageId: 'removeUnusedVar',
+              output: `
+const [a]: [number, string] = [1, 'x'];
+console.log(a);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+const [a, b]: [number, string] = [1, 'x'];
+console.log(b);
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { action: 'assigned a value', additional: '', varName: 'a' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+const [, b]: [number, string] = [1, 'x'];
+console.log(b);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+try {
+  doSomething();
+} catch ({ a, b }) {
+  console.log(b);
+}
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { action: 'defined', additional: '', varName: 'a' },
+          endColumn: 13,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+  doSomething();
+} catch ({  b }) {
+  console.log(b);
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+try {
+  doSomething();
+} catch ({ a }) {}
+      `,
+      errors: [
+        {
+          column: 12,
+          data: { action: 'defined', additional: '', varName: 'a' },
+          endColumn: 13,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: `
+for (const [a, b] of [[1, 2]]) {
+  console.log(b);
+}
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { action: 'assigned a value', additional: '', varName: 'a' },
+          endColumn: 14,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+for (const [, b] of [[1, 2]]) {
+  console.log(b);
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+for (const [a] of [[1]]) {
+}
+      `,
+      errors: [
+        {
+          column: 13,
+          data: { action: 'assigned a value', additional: '', varName: 'a' },
+          endColumn: 14,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+export function f(a: number,) {}
+      `,
+      errors: [
+        {
+          column: 19,
+          data: { action: 'defined', additional: '', varName: 'a' },
+          endColumn: 20,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function f() {}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+export function f(a: number, ...rest: string[]) {
+  return a;
+}
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { action: 'defined', additional: '', varName: 'rest' },
+          endColumn: 37,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'rest' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function f(a: number) {
+  return a;
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+export function f(this: object, a: number) {
+  return this;
+}
+      `,
+      errors: [
+        {
+          column: 33,
+          data: { action: 'defined', additional: '', varName: 'a' },
+          endColumn: 34,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function f(this: object) {
+  return this;
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+export function f({ a }: { a: number } = { a: 1 }) {}
+      `,
+      errors: [
+        {
+          column: 21,
+          data: { action: 'assigned a value', additional: '', varName: 'a' },
+          endColumn: 22,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function f() {}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: noFormat`
+export const f = (a => {});
+      `,
+      errors: [
+        {
+          column: 19,
+          data: { action: 'defined', additional: '', varName: 'a' },
+          endColumn: 20,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+export const f = (() => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+foo(1, a => {});
+      `,
+      errors: [
+        {
+          column: 8,
+          data: { action: 'defined', additional: '', varName: 'a' },
+          endColumn: 9,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+foo(1, () => {});
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const Deco: ParameterDecorator;
+export class C {
+  m(@Deco a: number) {}
+}
+      `,
+      errors: [
+        {
+          column: 11,
+          data: { action: 'defined', additional: '', varName: 'a' },
+          endColumn: 12,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare const Deco: ParameterDecorator;
+export class C {
+  m() {}
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const Deco: ParameterDecorator;
+export class C {
+  m(used: string, @Deco a: number) {
+    return used;
+  }
+}
+      `,
+      errors: [
+        {
+          column: 25,
+          data: { action: 'defined', additional: '', varName: 'a' },
+          endColumn: 26,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare const Deco: ParameterDecorator;
+export class C {
+  m(used: string) {
+    return used;
+  }
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const Deco: ParameterDecorator;
+export class C {
+  m(@Deco ...rest: number[]) {}
+}
+      `,
+      errors: [
+        {
+          column: 14,
+          data: { action: 'defined', additional: '', varName: 'rest' },
+          endColumn: 18,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'rest' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare const Deco: ParameterDecorator;
+export class C {
+  m() {}
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+const used = 1,
+  /* keep */ unused = 2;
+console.log(used);
+      `,
+      errors: [
+        {
+          column: 14,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 20,
+          endLine: 3,
+          line: 3,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'unused' },
+              messageId: 'removeUnusedVar',
+              output: `
+const used = 1
+  /* keep */ ;
+console.log(used);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+const {
+  used,
+  /* keep */
+  unused,
+} = { unused: 2, used: 1 };
+console.log(used);
+      `,
+      errors: [
+        {
+          column: 3,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 9,
+          endLine: 5,
+          line: 5,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'unused' },
+              messageId: 'removeUnusedVar',
+              output: `
+const {
+  used
+  /* keep */
+  ,
+} = { unused: 2, used: 1 };
+console.log(used);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+const [used, /* keep */ unused] = [1, 2];
+console.log(used);
+      `,
+      errors: [
+        {
+          column: 25,
+          data: {
+            action: 'assigned a value',
+            additional: '',
+            varName: 'unused',
+          },
+          endColumn: 31,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'unused' },
+              messageId: 'removeUnusedVar',
+              output: `
+const [used /* keep */ ] = [1, 2];
+console.log(used);
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+export function f(used: number, /* keep */ unused: string) {
+  return used;
+}
+      `,
+      errors: [
+        {
+          column: 44,
+          data: { action: 'defined', additional: '', varName: 'unused' },
+          endColumn: 50,
+          endLine: 2,
+          line: 2,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'unused' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function f(used: number /* keep */ ) {
+  return used;
+}
+      `,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      code: `
+declare const Deco: ParameterDecorator;
+export class C {
+  m(@Deco /* keep */ a: number) {}
+}
+      `,
+      errors: [
+        {
+          column: 22,
+          data: { action: 'defined', additional: '', varName: 'a' },
+          endColumn: 23,
+          endLine: 4,
+          line: 4,
+          messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+declare const Deco: ParameterDecorator;
+export class C {
+  m( /* keep */ ) {}
+}
+      `,
+            },
+          ],
         },
       ],
     },

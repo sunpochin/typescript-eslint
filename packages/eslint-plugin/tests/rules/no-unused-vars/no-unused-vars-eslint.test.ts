@@ -1435,6 +1435,14 @@ function foox() {
           endColumn: 14,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'foox' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
@@ -1455,13 +1463,36 @@ function foox() {
           endColumn: 16,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'foox' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function () {
+})();
+      `,
+            },
+          ],
         },
       ],
     },
     {
       code: 'var a = 10;',
       errors: [
-        { ...assignedError('a'), column: 5, endColumn: 6, endLine: 1, line: 1 },
+        {
+          ...assignedError('a'),
+          column: 5,
+          endColumn: 6,
+          endLine: 1,
+          line: 1,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: '',
+            },
+          ],
+        },
       ],
     },
     {
@@ -1480,6 +1511,14 @@ function f() {
           endColumn: 11,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'f' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
@@ -1499,6 +1538,14 @@ function f() {
           endColumn: 11,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'f' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
@@ -1529,13 +1576,34 @@ function foo(first, second) {
           endColumn: 13,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
     {
       code: 'var a = 10;',
       errors: [
-        { ...assignedError('a'), column: 5, endColumn: 6, endLine: 1, line: 1 },
+        {
+          ...assignedError('a'),
+          column: 5,
+          endColumn: 6,
+          endLine: 1,
+          line: 1,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: '',
+            },
+          ],
+        },
       ],
       options: ['all'],
     },
@@ -1558,7 +1626,25 @@ var a = 10;
 })();
       `,
       errors: [
-        { ...assignedError('a'), column: 5, endColumn: 6, endLine: 2, line: 2 },
+        {
+          ...assignedError('a'),
+          column: 5,
+          endColumn: 6,
+          endLine: 2,
+          line: 2,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function () {
+  var a = 1;
+  alert(a);
+})();
+      `,
+            },
+          ],
+        },
       ],
       options: ['all'],
     },
@@ -1570,7 +1656,24 @@ var a = 10,
 alert(a + b);
       `,
       errors: [
-        { ...assignedError('c'), column: 3, endColumn: 4, endLine: 4, line: 4 },
+        {
+          ...assignedError('c'),
+          column: 3,
+          endColumn: 4,
+          endLine: 4,
+          line: 4,
+          suggestions: [
+            {
+              data: { varName: 'c' },
+              messageId: 'removeUnusedVar',
+              output: `
+var a = 10,
+  b = 0;
+alert(a + b);
+      `,
+            },
+          ],
+        },
       ],
       options: ['all'],
     },
@@ -1585,7 +1688,27 @@ setTimeout(function () {
 }, 0);
       `,
       errors: [
-        { ...assignedError('b'), column: 3, endColumn: 4, endLine: 3, line: 3 },
+        {
+          ...assignedError('b'),
+          column: 3,
+          endColumn: 4,
+          endLine: 3,
+          line: 3,
+          suggestions: [
+            {
+              data: { varName: 'b' },
+              messageId: 'removeUnusedVar',
+              output: `
+var a = 10,
+  c = null;
+setTimeout(function () {
+  var b = 2;
+  alert(a + b + c);
+}, 0);
+      `,
+            },
+          ],
+        },
       ],
       options: ['all'],
     },
@@ -1603,8 +1726,50 @@ setTimeout(function () {
 }, 0);
       `,
       errors: [
-        { ...assignedError('b'), column: 3, endColumn: 4, endLine: 3, line: 3 },
-        { ...assignedError('c'), column: 3, endColumn: 4, endLine: 4, line: 4 },
+        {
+          ...assignedError('b'),
+          column: 3,
+          endColumn: 4,
+          endLine: 3,
+          line: 3,
+          suggestions: [
+            {
+              data: { varName: 'b' },
+              messageId: 'removeUnusedVar',
+              output: `
+var a = 10,
+  c = null;
+setTimeout(function () {
+  var b = 2;
+  var c = 2;
+  alert(a + b + c);
+}, 0);
+      `,
+            },
+          ],
+        },
+        {
+          ...assignedError('c'),
+          column: 3,
+          endColumn: 4,
+          endLine: 4,
+          line: 4,
+          suggestions: [
+            {
+              data: { varName: 'c' },
+              messageId: 'removeUnusedVar',
+              output: `
+var a = 10,
+  b = 0;
+setTimeout(function () {
+  var b = 2;
+  var c = 2;
+  alert(a + b + c);
+}, 0);
+      `,
+            },
+          ],
+        },
       ],
       options: ['all'],
     },
@@ -1623,6 +1788,14 @@ function f() {
           endColumn: 11,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'f' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
       options: ['all'],
@@ -1641,6 +1814,14 @@ function f() {
           endColumn: 11,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'f' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
       options: ['all'],
@@ -1664,6 +1845,14 @@ function foo() {
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
     },
@@ -1688,6 +1877,14 @@ function f() {
           endColumn: 11,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'f' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
         {
           ...definedError('a'),
@@ -1695,6 +1892,20 @@ function f() {
           endColumn: 13,
           endLine: 4,
           line: 4,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+function f() {
+  var x;
+  function b() {
+    alert(x);
+  }
+}
+      `,
+            },
+          ],
         },
         {
           ...definedError('b'),
@@ -1702,6 +1913,20 @@ function f() {
           endColumn: 13,
           endLine: 7,
           line: 7,
+          suggestions: [
+            {
+              data: { varName: 'b' },
+              messageId: 'removeUnusedVar',
+              output: `
+function f() {
+  var x;
+  function a() {
+    x = 42;
+  }
+}
+      `,
+            },
+          ],
         },
       ],
       options: ['all'],
@@ -1719,6 +1944,16 @@ f();
           endColumn: 13,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+function f() {}
+f();
+      `,
+            },
+          ],
         },
       ],
       options: ['all'],
@@ -1737,6 +1972,18 @@ a();
           endColumn: 19,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'z' },
+              messageId: 'removeUnusedVar',
+              output: `
+function a(x, y) {
+  return y;
+}
+a();
+      `,
+            },
+          ],
         },
       ],
       options: ['all'],
@@ -1750,6 +1997,13 @@ a();
           endColumn: 8,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'min' },
+              messageId: 'removeUnusedVar',
+              output: '',
+            },
+          ],
         },
       ],
       options: ['all'],
@@ -1763,6 +2017,13 @@ a();
           endColumn: 8,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'min' },
+              messageId: 'removeUnusedVar',
+              output: '',
+            },
+          ],
         },
       ],
       options: ['all'],
@@ -1780,6 +2041,17 @@ Foo.bar = function (baz) {
           endColumn: 24,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'baz' },
+              messageId: 'removeUnusedVar',
+              output: `
+Foo.bar = function () {
+  return 1;
+};
+      `,
+            },
+          ],
         },
       ],
       options: ['all'],
@@ -1793,6 +2065,13 @@ Foo.bar = function (baz) {
           endColumn: 8,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'min' },
+              messageId: 'removeUnusedVar',
+              output: '',
+            },
+          ],
         },
       ],
       options: [{ vars: 'all' }],
@@ -1811,6 +2090,18 @@ gg();
           endColumn: 21,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'bar' },
+              messageId: 'removeUnusedVar',
+              output: `
+function gg(baz) {
+  return baz;
+}
+gg();
+      `,
+            },
+          ],
         },
       ],
       options: [{ vars: 'all' }],
@@ -1828,6 +2119,17 @@ gg();
           endColumn: 25,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'bar' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function (foo, baz) {
+  return baz;
+})();
+      `,
+            },
+          ],
         },
       ],
       options: [{ args: 'after-used', vars: 'all' }],
@@ -1845,6 +2147,17 @@ gg();
           endColumn: 15,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function ( baz, bar) {
+  return baz;
+})();
+      `,
+            },
+          ],
         },
         {
           ...definedError('bar'),
@@ -1852,6 +2165,17 @@ gg();
           endColumn: 25,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'bar' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function (foo, baz) {
+  return baz;
+})();
+      `,
+            },
+          ],
         },
       ],
       options: [{ args: 'all', vars: 'all' }],
@@ -1871,6 +2195,17 @@ gg();
           endColumn: 16,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function z() {
+  var bar = 33;
+})();
+      `,
+            },
+          ],
         },
         {
           ...assignedError('bar'),
@@ -1878,6 +2213,16 @@ gg();
           endColumn: 10,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'bar' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function z(foo) {
+})();
+      `,
+            },
+          ],
         },
       ],
       options: [{ args: 'all', vars: 'all' }],
@@ -1896,6 +2241,17 @@ gg();
           endColumn: 16,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function z() {
+  z();
+})();
+      `,
+            },
+          ],
         },
       ],
       options: [{}],
@@ -1918,6 +2274,14 @@ function f() {
           endColumn: 11,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'f' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
         { ...assignedError('a'), column: 7, endColumn: 8, endLine: 3, line: 3 },
       ],
@@ -1960,6 +2324,17 @@ export function fn2({ x, y }) {
           endColumn: 27,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'y' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function fn2({ x }) {
+  console.log(x);
+}
+      `,
+            },
+          ],
         },
       ],
       languageOptions: {
@@ -1979,6 +2354,17 @@ export function fn2(x, y) {
           endColumn: 25,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'y' },
+              messageId: 'removeUnusedVar',
+              output: `
+export function fn2(x) {
+  console.log(x);
+}
+      `,
+            },
+          ],
         },
       ],
       languageOptions: {
@@ -1999,6 +2385,15 @@ export function fn2(x, y) {
           endColumn: 6,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'min' },
+              messageId: 'removeUnusedVar',
+              output: `
+/*exported max*/ var max = 1;
+      `,
+            },
+          ],
         },
       ],
     },
@@ -2011,6 +2406,13 @@ export function fn2(x, y) {
           endColumn: 26,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'y' },
+              messageId: 'removeUnusedVar',
+              output: '/*exported x*/ var { x } = z;',
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 6 } },
@@ -2034,6 +2436,15 @@ var b;
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'b' },
+              messageId: 'removeUnusedVar',
+              output: `
+var _a;
+      `,
+            },
+          ],
         },
       ],
       options: [{ vars: 'all', varsIgnorePattern: '^_' }],
@@ -2059,6 +2470,19 @@ foo();
           endLine: 5,
           line: 5,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'c_' },
+              messageId: 'removeUnusedVar',
+              output: `
+var a;
+function foo() {
+  var _b;
+}
+foo();
+      `,
+            },
+          ],
         },
       ],
       options: [{ vars: 'local', varsIgnorePattern: '^_' }],
@@ -2080,6 +2504,16 @@ foo();
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+function foo( _b) {}
+foo();
+      `,
+            },
+          ],
         },
       ],
       options: [{ args: 'all', argsIgnorePattern: '^_' }],
@@ -2103,6 +2537,18 @@ foo();
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'c' },
+              messageId: 'removeUnusedVar',
+              output: `
+function foo(a, _b) {
+  return a;
+}
+foo();
+      `,
+            },
+          ],
         },
       ],
       options: [{ args: 'after-used', argsIgnorePattern: '^_' }],
@@ -2124,6 +2570,16 @@ foo();
           endLine: 2,
           line: 2,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: '_a' },
+              messageId: 'removeUnusedVar',
+              output: `
+function foo() {}
+foo();
+      `,
+            },
+          ],
         },
       ],
       options: [{ args: 'all', argsIgnorePattern: '[iI]gnored' }],
@@ -2142,6 +2598,13 @@ foo();
           endLine: 1,
           line: 1,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'secondItem' },
+              messageId: 'removeUnusedVar',
+              output: 'var [firstItemIgnored] = items;',
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 6 } },
@@ -2163,6 +2626,16 @@ const newArray = [a, c];
           endColumn: 15,
           endLine: 4,
           line: 4,
+          suggestions: [
+            {
+              data: { varName: 'newArray' },
+              messageId: 'removeUnusedVar',
+              output: `
+const array = ['a', 'b', 'c'];
+const [a, _b, c] = array;
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2020 } },
@@ -2183,6 +2656,16 @@ const [a, _b, c] = array;
           endColumn: 9,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+const array = ['a', 'b', 'c', 'd', 'e'];
+const [, _b, c] = array;
+      `,
+            },
+          ],
         },
         {
           ...assignedError(
@@ -2193,6 +2676,16 @@ const [a, _b, c] = array;
           endColumn: 16,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'c' },
+              messageId: 'removeUnusedVar',
+              output: `
+const array = ['a', 'b', 'c', 'd', 'e'];
+const [a, _b] = array;
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2020 } },
@@ -2218,6 +2711,19 @@ const ignoreArray = ['ignore'];
           endColumn: 9,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+const array = ['a', 'b', 'c'];
+const [, _b, c] = array;
+const fooArray = ['foo'];
+const barArray = ['bar'];
+const ignoreArray = ['ignore'];
+      `,
+            },
+          ],
         },
         {
           ...assignedError(
@@ -2228,6 +2734,19 @@ const ignoreArray = ['ignore'];
           endColumn: 16,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'c' },
+              messageId: 'removeUnusedVar',
+              output: `
+const array = ['a', 'b', 'c'];
+const [a, _b] = array;
+const fooArray = ['foo'];
+const barArray = ['bar'];
+const ignoreArray = ['ignore'];
+      `,
+            },
+          ],
         },
         {
           ...assignedError(
@@ -2238,6 +2757,18 @@ const ignoreArray = ['ignore'];
           endColumn: 15,
           endLine: 4,
           line: 4,
+          suggestions: [
+            {
+              data: { varName: 'fooArray' },
+              messageId: 'removeUnusedVar',
+              output: `
+const array = ['a', 'b', 'c'];
+const [a, _b, c] = array;
+const barArray = ['bar'];
+const ignoreArray = ['ignore'];
+      `,
+            },
+          ],
         },
         {
           ...assignedError(
@@ -2248,6 +2779,18 @@ const ignoreArray = ['ignore'];
           endColumn: 15,
           endLine: 5,
           line: 5,
+          suggestions: [
+            {
+              data: { varName: 'barArray' },
+              messageId: 'removeUnusedVar',
+              output: `
+const array = ['a', 'b', 'c'];
+const [a, _b, c] = array;
+const fooArray = ['foo'];
+const ignoreArray = ['ignore'];
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2020 } },
@@ -2269,6 +2812,17 @@ console.log(foo);
           endColumn: 12,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: '_a' },
+              messageId: 'removeUnusedVar',
+              output: `
+const array = [obj];
+const [{  foo }] = array;
+console.log(foo);
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2020 } },
@@ -2288,6 +2842,18 @@ foo();
           endColumn: 19,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: '_a' },
+              messageId: 'removeUnusedVar',
+              output: `
+function foo([{  bar }]) {
+  bar;
+}
+foo();
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2020 } },
@@ -2308,6 +2874,19 @@ foo.forEach(item => {
           endColumn: 7,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: '_a' },
+              messageId: 'removeUnusedVar',
+              output: `
+let  b;
+
+foo.forEach(item => {
+  [a, b] = item;
+});
+      `,
+            },
+          ],
         },
         {
           ...assignedError('b'),
@@ -2515,6 +3094,17 @@ console.log(coords);
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'type' },
+              messageId: 'removeUnusedVar',
+              output: `
+const data = { type: 'coords', x: 1, y: 2 };
+const {  ...coords } = data;
+console.log(coords);
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2018 } },
@@ -2539,6 +3129,17 @@ console.log(type);
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'coords' },
+              messageId: 'removeUnusedVar',
+              output: `
+const data = { type: 'coords', x: 2, y: 2 };
+const { type } = data;
+console.log(type);
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2018 } },
@@ -2587,6 +3188,17 @@ console.log(type);
           endLine: 3,
           line: 3,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'coords' },
+              messageId: 'removeUnusedVar',
+              output: `
+const data = { type: 'coords', x: 3, y: 2 };
+const { type } = data;
+console.log(type);
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2018 } },
@@ -2610,6 +3222,20 @@ console.log(coords);
           endLine: 4,
           line: 4,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'x' },
+              messageId: 'removeUnusedVar',
+              output: `
+const data = { vars: ['x', 'y'], x: 1, y: 2 };
+const {
+  
+  ...coords
+} = data;
+console.log(coords);
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2018 } },
@@ -2633,6 +3259,20 @@ console.log(coords);
           endLine: 4,
           line: 4,
           messageId: 'unusedVar',
+          suggestions: [
+            {
+              data: { varName: 'x' },
+              messageId: 'removeUnusedVar',
+              output: `
+const data = { defaults: { x: 0 }, x: 1, y: 2 };
+const {
+  
+  ...coords
+} = data;
+console.log(coords);
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2018 } },
@@ -2648,6 +3288,13 @@ console.log(coords);
           endColumn: 14,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'rest' },
+              messageId: 'removeUnusedVar',
+              output: '({ a }) => {};',
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2018 } },
@@ -2775,6 +3422,13 @@ a$fooz;
           endColumn: 27,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: 'export default function () {}',
+            },
+          ],
         },
       ],
       languageOptions: {
@@ -2794,6 +3448,17 @@ export default function (a, b) {
           endColumn: 30,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'b' },
+              messageId: 'removeUnusedVar',
+              output: `
+export default function (a) {
+  console.log(a);
+}
+      `,
+            },
+          ],
         },
       ],
       languageOptions: {
@@ -2809,6 +3474,13 @@ export default function (a, b) {
           endColumn: 28,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: 'export default (function () {});',
+            },
+          ],
         },
       ],
       languageOptions: {
@@ -2828,6 +3500,17 @@ export default (function (a, b) {
           endColumn: 31,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'b' },
+              messageId: 'removeUnusedVar',
+              output: `
+export default (function (a) {
+  console.log(a);
+});
+      `,
+            },
+          ],
         },
       ],
       languageOptions: {
@@ -2843,6 +3526,13 @@ export default (function (a, b) {
           endColumn: 17,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: 'export default () => {};',
+            },
+          ],
         },
       ],
       languageOptions: {
@@ -2862,6 +3552,17 @@ export default (a, b) => {
           endColumn: 21,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'b' },
+              messageId: 'removeUnusedVar',
+              output: `
+export default (a) => {
+  console.log(a);
+};
+      `,
+            },
+          ],
         },
       ],
       languageOptions: {
@@ -3252,6 +3953,13 @@ while (a) {
           endColumn: 13,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: '(function ( b, c) {});',
+            },
+          ],
         },
         {
           ...definedError('b', '. Allowed unused args must match /c/u'),
@@ -3259,6 +3967,13 @@ while (a) {
           endColumn: 16,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'b' },
+              messageId: 'removeUnusedVar',
+              output: '(function (a, c) {});',
+            },
+          ],
         },
       ],
       options: [{ argsIgnorePattern: 'c' }],
@@ -3272,6 +3987,13 @@ while (a) {
           endColumn: 13,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: '(function ( b, { c, d }) {});',
+            },
+          ],
         },
         {
           ...definedError('b', '. Allowed unused args must match /[cd]/u'),
@@ -3279,6 +4001,13 @@ while (a) {
           endColumn: 16,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'b' },
+              messageId: 'removeUnusedVar',
+              output: '(function (a, { c, d }) {});',
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 6 } },
@@ -3293,6 +4022,13 @@ while (a) {
           endColumn: 13,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: '(function ( b, { c, d }) {});',
+            },
+          ],
         },
         {
           ...definedError('b', '. Allowed unused args must match /c/u'),
@@ -3300,6 +4036,13 @@ while (a) {
           endColumn: 16,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'b' },
+              messageId: 'removeUnusedVar',
+              output: '(function (a, { c, d }) {});',
+            },
+          ],
         },
         {
           ...definedError('d', '. Allowed unused args must match /c/u'),
@@ -3307,6 +4050,13 @@ while (a) {
           endColumn: 24,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'd' },
+              messageId: 'removeUnusedVar',
+              output: '(function (a, b, { c }) {});',
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 6 } },
@@ -3321,6 +4071,13 @@ while (a) {
           endColumn: 13,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: '(function ( b, { c, d }) {});',
+            },
+          ],
         },
         {
           ...definedError('b', '. Allowed unused args must match /d/u'),
@@ -3328,6 +4085,13 @@ while (a) {
           endColumn: 16,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'b' },
+              messageId: 'removeUnusedVar',
+              output: '(function (a, { c, d }) {});',
+            },
+          ],
         },
         {
           ...definedError('c', '. Allowed unused args must match /d/u'),
@@ -3335,6 +4099,13 @@ while (a) {
           endColumn: 21,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'c' },
+              messageId: 'removeUnusedVar',
+              output: '(function (a, b, {  d }) {});',
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 6 } },
@@ -3371,6 +4142,17 @@ foo*/
           endColumn: 15,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function ( b) {
+  return b;
+})();
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2015 } },
@@ -3388,6 +4170,17 @@ foo*/
           endColumn: 15,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function ( { b, c }) {
+  return b;
+})();
+      `,
+            },
+          ],
         },
         {
           ...definedError('c'),
@@ -3395,6 +4188,17 @@ foo*/
           endColumn: 25,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'c' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function ({ a }, { b }) {
+  return b;
+})();
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2015 } },
@@ -3673,6 +4477,17 @@ let x = 0;
           endColumn: 15,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function ({  b }, { c }) {
+  return b;
+})();
+      `,
+            },
+          ],
         },
         {
           ...definedError('c'),
@@ -3680,6 +4495,17 @@ let x = 0;
           endColumn: 25,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'c' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function ({ a, b }) {
+  return b;
+})();
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2015 } },
@@ -3697,6 +4523,17 @@ let x = 0;
           endColumn: 14,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function ( b) {
+  return b;
+})();
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2015 } },
@@ -3714,6 +4551,17 @@ let x = 0;
           endColumn: 14,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function ( [b, c]) {
+  return b;
+})();
+      `,
+            },
+          ],
         },
         {
           ...definedError('c'),
@@ -3721,6 +4569,17 @@ let x = 0;
           endColumn: 22,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'c' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function ([a], [b]) {
+  return b;
+})();
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2015 } },
@@ -3738,6 +4597,17 @@ let x = 0;
           endColumn: 14,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function ([, b], [c]) {
+  return b;
+})();
+      `,
+            },
+          ],
         },
         {
           ...definedError('c'),
@@ -3745,6 +4615,17 @@ let x = 0;
           endColumn: 22,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'c' },
+              messageId: 'removeUnusedVar',
+              output: `
+(function ([a, b]) {
+  return b;
+})();
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2015 } },
@@ -3760,6 +4641,13 @@ let x = 0;
           endColumn: 14,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: '_a' },
+              messageId: 'removeUnusedVar',
+              output: '(function () {})();',
+            },
+          ],
         },
       ],
       options: [{ args: 'all', varsIgnorePattern: '^_' }],
@@ -3773,6 +4661,13 @@ let x = 0;
           endColumn: 14,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: '_a' },
+              messageId: 'removeUnusedVar',
+              output: '(function () {})();',
+            },
+          ],
         },
       ],
       options: [{ args: 'all', caughtErrorsIgnorePattern: '^_' }],
@@ -3786,7 +4681,21 @@ var a = function () {
 };
       `,
       errors: [
-        { ...assignedError('a'), column: 5, endColumn: 6, endLine: 2, line: 2 },
+        {
+          ...assignedError('a'),
+          column: 5,
+          endColumn: 6,
+          endLine: 2,
+          line: 2,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
+        },
       ],
     },
     {
@@ -3798,7 +4707,21 @@ var a = function () {
 };
       `,
       errors: [
-        { ...assignedError('a'), column: 5, endColumn: 6, endLine: 2, line: 2 },
+        {
+          ...assignedError('a'),
+          column: 5,
+          endColumn: 6,
+          endLine: 2,
+          line: 2,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
+        },
       ],
     },
     {
@@ -3808,7 +4731,21 @@ const a = () => () => {
 };
       `,
       errors: [
-        { ...assignedError('a'), column: 7, endColumn: 8, endLine: 2, line: 2 },
+        {
+          ...assignedError('a'),
+          column: 7,
+          endColumn: 8,
+          endLine: 2,
+          line: 2,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
+        },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2015 } },
     },
@@ -3845,7 +4782,21 @@ const a = () => {
 };
       `,
       errors: [
-        { ...assignedError('a'), column: 7, endColumn: 8, endLine: 2, line: 2 },
+        {
+          ...assignedError('a'),
+          column: 7,
+          endColumn: 8,
+          endLine: 2,
+          line: 2,
+          suggestions: [
+            {
+              data: { varName: 'a' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
+        },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2015 } },
     },
@@ -3888,6 +4839,16 @@ function foo() {
           endColumn: 13,
           endLine: 4,
           line: 4,
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+let a = 'a';
+a = 10;
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2020 } },
@@ -3927,6 +4888,14 @@ function foo(n) {
           endColumn: 13,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2020 } },
@@ -3970,6 +4939,14 @@ class Foo {
           endColumn: 10,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2022 } },
@@ -3988,6 +4965,14 @@ class Foo {
           endColumn: 10,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2022 } },
@@ -4007,6 +4992,18 @@ class Foo {
           endColumn: 12,
           endLine: 4,
           line: 4,
+          suggestions: [
+            {
+              data: { varName: 'bar' },
+              messageId: 'removeUnusedVar',
+              output: `
+class Foo {
+  static {
+  }
+}
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2022 } },
@@ -4021,6 +5018,13 @@ class Foo {
           endColumn: 10,
           endLine: 1,
           line: 1,
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: '',
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2022 } },
@@ -4039,6 +5043,14 @@ class Foo {
           endColumn: 10,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2022 } },
@@ -4057,6 +5069,14 @@ class Foo {
           endColumn: 10,
           endLine: 2,
           line: 2,
+          suggestions: [
+            {
+              data: { varName: 'Foo' },
+              messageId: 'removeUnusedVar',
+              output: `
+      `,
+            },
+          ],
         },
       ],
       languageOptions: { parserOptions: { ecmaVersion: 2022 } },
@@ -4282,6 +5302,16 @@ try {
           endColumn: 19,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'message' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+} catch ({  errors: [firstError] }) {}
+      `,
+            },
+          ],
         },
         {
           ...definedError(
@@ -4292,6 +5322,16 @@ try {
           endColumn: 40,
           endLine: 3,
           line: 3,
+          suggestions: [
+            {
+              data: { varName: 'firstError' },
+              messageId: 'removeUnusedVar',
+              output: `
+try {
+} catch ({ message }) {}
+      `,
+            },
+          ],
         },
       ],
       options: [{ caughtErrorsIgnorePattern: 'foo' }],
